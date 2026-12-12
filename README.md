@@ -21,7 +21,7 @@ Teams cannot review everything agents do with equal care. A typo fix and a chang
 
 ## The algorithm: audit-aware review budgeting
 
-1. **Graph risk.** Personalised PageRank runs from past incidents over tickets and components, with recent incidents weighted more. The score is converted into a starting failure chance, `p0`.
+1. **Graph risk.** Personalised PageRank runs from past incidents over tickets and components, with recent incidents weighted more. The score is converted into a starting failure chance, `p0`. Vouch replays older history to check whether this predicts later incidents better than a simple incident count, and uses the count unless the graph is clearly better.
 2. **Agent record.** `p = (k * p0 + n * f) / (k + n)`
    - `n`: past reviews of this agent in this area
    - `f`: weighted failure rate from those reviews
