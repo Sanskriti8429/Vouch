@@ -15,11 +15,15 @@ export interface Options {
   auditRate?: number;
   /** When true, the safest area becomes the riskiest halfway through. */
   drift?: boolean;
+  /** When true, docs work is low impact, very safe at first, then fails often from halfway. */
+  blindSpot?: boolean;
 }
 
 export interface Result {
   /** Share of all failures (weighted by impact) that review caught. */
   caught: number;
+  /** Share of docs failures in the second half that review caught. */
+  docsLateCaught: number;
   /** Review minutes used, as a share of all ticket review minutes. */
   effort: number;
 }
@@ -60,7 +64,9 @@ function buildWorld(o: Required<Options>) {
     }
   });
   const edges: Edge[] = AREAS.slice(1).map((area, i) => [AREAS[i], area]);
-  const rank = incidentPageRank(edges, incidents);
+  // A blind spot has no incident history, because nothing has gone wrong there yet.
+  const known = o.blindSpot ? incidents.filter((i) => i.nodeId !== AREAS[0]) : incidents;
+  const rank = incidentPageRank(edges, known);
   const priors = AREAS.map((area) => priorFailure(rank.get(area)!, rank.size));
 
   const rounds: Ticket[][] = [];
@@ -68,8 +74,12 @@ function buildWorld(o: Required<Options>) {
     const tickets: Ticket[] = [];
     for (let t = 0; t < o.ticketsPerRound; t++) {
       const area = Math.floor(random() * AREAS.length);
-      const impact = 1 + Math.floor(random() * 10);
-      const worsened = o.drift && r >= o.rounds / 2 && area === safest;
+      const late = r >= o.rounds / 2;
+      const spot = o.blindSpot && area === 0;
+      const impact = 1 + Math.floor(random() * (spot ? 2 : 10));
+      let rate = rates[area];
+      if (o.drift && late && area === safest) rate = 0.6;
+      if (spot) rate = late ? 0.6 : 0.02;
       tickets.push({
         id: `${r}-${t}`,
         area,
@@ -77,7 +87,7 @@ function buildWorld(o: Required<Options>) {
         reviewMinutes: 10 + Math.floor(random() * 30),
         // Priority labels follow impact loosely and ignore how likely failure is.
         priority: impact + random() * 6,
-        failed: random() < (worsened ? 0.6 : rates[area]),
+        failed: random() < rate,
       });
     }
     rounds.push(tickets);
@@ -87,14 +97,15 @@ function buildWorld(o: Required<Options>) {
 
 export function simulate(method: Method, options: Options): Result {
   const o: Required<Options> = {
-    rounds: 20, ticketsPerRound: 30, budgetShare: 0.3, auditRate: 0.05, drift: false, ...options,
+    rounds: 20, ticketsPerRound: 30, budgetShare: 0.3, auditRate: 0.05, drift: false, blindSpot: false, ...options,
   };
   const { priors, rounds } = buildWorld(o);
   const random = seededRandom(o.seed + 1_000_003);
   const history: Review[][] = AREAS.map(() => []);
   let caught = 0, failures = 0, used = 0, available = 0;
+  let docsCaught = 0, docsFailures = 0;
 
-  for (const tickets of rounds) {
+  for (const [round, tickets] of rounds.entries()) {
     const total = tickets.reduce((sum, t) => sum + t.reviewMinutes, 0);
     const budget = total * o.budgetShare;
     let reviewed: Map<string, number>; // ticket id -> chance it had of being reviewed
@@ -129,11 +140,19 @@ export function simulate(method: Method, options: Options): Result {
       available += t.reviewMinutes;
       if (t.failed) failures += t.impact;
       const probability = reviewed.get(t.id);
+      if (t.failed && t.area === 0 && round >= o.rounds / 2) {
+        docsFailures++;
+        if (probability !== undefined) docsCaught++;
+      }
       if (probability === undefined) continue;
       used += t.reviewMinutes;
       if (t.failed) caught += t.impact;
       history[t.area].push({ failed: t.failed, probability });
     }
   }
-  return { caught: failures ? caught / failures : 0, effort: used / available };
+  return {
+    caught: failures ? caught / failures : 0,
+    docsLateCaught: docsFailures ? docsCaught / docsFailures : 0,
+    effort: used / available,
+  };
 }

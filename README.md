@@ -27,7 +27,7 @@ Teams cannot review everything agents do with equal care. A typo fix and a chang
    - `f`: weighted failure rate from those reviews
    - `k`: how much to trust the graph estimate
 3. **Review budget.** Tickets are ranked by `p * impact / reviewMinutes` and picked until the time is used up.
-4. **Random audits.** A small share of unpicked tickets is reviewed anyway. Each result is weighted by `1 / audit probability` when calculating `f`.
+4. **Optional random audits.** Off by default. When on, a small share of unpicked tickets is reviewed anyway, and each result is weighted by `1 / audit probability` when calculating `f`. This is insurance against blind spots and has a cost: in our simulations it caught more of them but fewer failures overall.
 
 These are established methods. Vouch applies them together to Jira and Confluence context.
 
@@ -64,9 +64,9 @@ You need a current Node.js LTS release and an Atlassian developer site.
 
 ## Roadmap
 
-- [ ] Risk engine with tests
-- [ ] Review budget and random audits
-- [ ] Simulation comparing random review, priority labels, no audits and the full method
+- [x] Risk engine with tests
+- [x] Review budget and optional random audits
+- [x] Simulation comparing random review, priority labels and risk budgeting with and without audits
 - [ ] Jira and Confluence context collection
 - [ ] Issue panel showing each decision and its reasons
 - [ ] Project page with rules and backtest

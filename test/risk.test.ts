@@ -58,6 +58,10 @@ describe('selectForReview', () => {
     expect(selectForReview(tickets, 30, 0)).toEqual([{ id: 'login', reason: 'risk', probability: 1 }]);
   });
 
+  it('does not audit unless asked', () => {
+    expect(selectForReview(tickets, 30, undefined, () => 0)).toHaveLength(1);
+  });
+
   it('audits skipped tickets at the audit rate', () => {
     const picked = selectForReview(tickets, 30, 0.05, () => 0.01);
     expect(picked[1]).toEqual({ id: 'typo', reason: 'audit', probability: 0.05 });

@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "simulate": "tsx scripts/run-simulation.ts"
+    "simulate": "tsx scripts/run-simulation.ts",
+    "graph-test": "tsx scripts/graph-test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

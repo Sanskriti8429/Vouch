@@ -100,12 +100,13 @@ export function updatedFailure(p0: number, reviews: Review[], k = 10): number {
 
 /**
  * Fills the review budget with the most expected loss avoided per minute,
- * then audits a random share of the rest. Audit time is on top of the budget.
+ * then optionally audits a random
+ * share of the rest (off by default). Audit time is on top of the budget.
  */
 export function selectForReview(
   candidates: Candidate[],
   budgetMinutes: number,
-  auditRate = 0.05,
+  auditRate = 0,
   random: () => number = Math.random,
 ): Selection[] {
   if (candidates.some((c) => !(c.reviewMinutes > 0))) {

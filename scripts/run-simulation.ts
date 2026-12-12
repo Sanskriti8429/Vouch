@@ -22,3 +22,16 @@ for (const drift of [false, true]) {
     }
   }
 }
+
+for (const budgetShare of [0.15, 0.3, 0.5]) {
+  console.log(`\nBlind spot, budget ${budgetShare * 100}%`);
+  for (const method of METHODS) {
+    const runs = Array.from({ length: SEEDS }, (_, seed) =>
+      simulate(method, { seed, budgetShare, blindSpot: true }),
+    );
+    console.log(
+      `  ${method.padEnd(9)} caught ${pct(mean(runs.map((r) => r.caught)))}%` +
+        `  late docs failures caught ${pct(mean(runs.map((r) => r.docsLateCaught)))}%`,
+    );
+  }
+}
