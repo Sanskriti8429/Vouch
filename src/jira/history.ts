@@ -6,14 +6,18 @@ export interface JiraIssue {
     components?: { name: string }[];
     labels?: string[];
     created?: string;
+    priority?: { name: string };
+    issuelinks?: { inwardIssue?: { key: string }; outwardIssue?: { key: string } }[];
   };
 }
 
 const INCIDENT_LABEL = 'incident';
+/** Marks a ticket whose change led to a problem. It is an outcome, not an area. */
+export const CAUSED_LABEL = 'caused-incident';
 
 export function areasOf(issue: JiraIssue): string[] {
   const components = (issue.fields.components ?? []).map((c) => c.name);
-  const labels = (issue.fields.labels ?? []).filter((l) => l !== INCIDENT_LABEL);
+  const labels = (issue.fields.labels ?? []).filter((l) => l !== INCIDENT_LABEL && l !== CAUSED_LABEL);
   return [...new Set([...components, ...labels])];
 }
 

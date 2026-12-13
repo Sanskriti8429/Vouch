@@ -1,4 +1,4 @@
-import { choosePrior } from './choosePrior';
+import { choosePrior, type PriorChoice } from './choosePrior';
 import { priorFailure, type Edge, type Incident } from './risk';
 
 export interface Ticket {
@@ -15,6 +15,11 @@ const SENSITIVE = /\b(auth|authentication|authorization|login|payments?|billing|
 
 /** Decides how much human attention a ticket needs, and says why. */
 export function decide(ticket: Ticket, edges: Edge[], incidents: Incident[], threshold = 0.2): Decision {
+  return applyRules(ticket, choosePrior(edges, incidents), incidents, threshold);
+}
+
+/** The rules on their own, so a prior can be reused across many tickets. */
+export function applyRules(ticket: Ticket, prior: PriorChoice, incidents: Incident[], threshold = 0.2): Decision {
   const areas = ticket.areas.filter((a) => a !== 'humans-only');
   if (ticket.areas.includes('humans-only')) {
     return { level: 'humans', reasons: ['Labelled humans-only.'] };
@@ -23,7 +28,6 @@ export function decide(ticket: Ticket, edges: Edge[], incidents: Incident[], thr
     return { level: 'review', reasons: ['No component or label, so there is nothing to judge the risk by.'] };
   }
 
-  const prior = choosePrior(edges, incidents);
   const reasons: string[] = [];
   const sensitive = areas.filter((a) => SENSITIVE.test(a));
   if (sensitive.length > 0) reasons.push(`Touches a sensitive area: ${sensitive.join(', ')}.`);
