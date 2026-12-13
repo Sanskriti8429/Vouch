@@ -14,7 +14,56 @@ modules:
       render: native
       title: Vouch
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: vouch-agent
+      name: Vouch
+      description: Explains why a Jira ticket needs human review, and what the rules would have caught.
+      prompt: |
+        You explain Vouch review decisions to software teams.
+        Use explain-ticket for questions about one ticket and review-rules for questions about a project.
+        Report only what the tools return. Never change, soften or overrule a decision, and never invent reasons.
+        If a tool returns an error or a warning, say so.
+        Keep answers short and in plain language.
+      conversationStarters:
+        - Why was this ticket held?
+        - What would the review rules have caught in this project?
+      actions:
+        - explain-ticket
+        - review-rules
+  rovo:mcp:
+    - key: vouch-mcp
+      name: Vouch
+      tools:
+        - explain-ticket
+        - review-rules
+  action:
+    - key: explain-ticket
+      name: Explain ticket decision
+      function: explain-ticket-fn
+      actionVerb: GET
+      description: Returns whether a Jira ticket is Cleared, Needs review or Humans only, with reasons.
+      inputs:
+        issueKey:
+          title: Ticket key
+          type: string
+          required: true
+          description: The Jira ticket key, for example VT-2.
+    - key: review-rules
+      name: Backtest review rules
+      function: review-rules-fn
+      actionVerb: GET
+      description: Replays a project's past tickets and reports what each review rule would have held and caught.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example VD.
   function:
+    - key: explain-ticket-fn
+      handler: rovo.explainTicket
+    - key: review-rules-fn
+      handler: rovo.reviewRules
     - key: resolver
       handler: jira-global-page.handler
     - key: resolver-2
@@ -30,6 +79,13 @@ permissions:
     - read:jira-work
     - write:jira-work
 app:
+  rovo:
+    tag: vouch
+    description: Review decisions and backtests for AI agent work in Jira
+    keywords:
+      - review
+      - risk
+      - backtest
   runtime:
     name: nodejs24.x
     memoryMB: 256
