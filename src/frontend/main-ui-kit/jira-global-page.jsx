@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { DynamicTable, Heading, SectionMessage, Select, Spinner, Stack, Text } from '@forge/react';
+import ForgeReconciler, { Button, DynamicTable, Heading, SectionMessage, Select, Spinner, Stack, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
 const MIN_PROBLEMS = 5;
@@ -25,10 +25,18 @@ const Results = ({ data }) => {
   }));
   return (
     <Stack space="space.200">
+      {data.sample && (
+        <SectionMessage appearance="information">
+          <Text>
+            This includes sample tickets that are made up, with risk differing by area on purpose. The figures show
+            how the page works. They are not evidence about your team.
+          </Text>
+        </SectionMessage>
+      )}
       {data.problems < MIN_PROBLEMS && (
         <SectionMessage appearance="warning">
           <Text>
-            Only {data.problems} problem tickets found, which is too few to compare rules. Link tickets to the
+            Problem tickets found: {data.problems}. That is too few to compare rules. Link tickets to the
             incidents they caused, or label them caused-incident.
           </Text>
         </SectionMessage>
@@ -48,12 +56,15 @@ const App = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [project, setProject] = useState(null);
+  const [progress, setProgress] = useState('');
 
   useEffect(() => {
     invoke('getProjects').then(setProjects).catch(() => setError('Could not load projects.'));
   }, []);
 
   const run = (option) => {
+    setProject(option);
     setLoading(true);
     setError('');
     setData(null);
@@ -61,6 +72,31 @@ const App = () => {
       .then(setData)
       .catch(() => setError('Could not run the backtest for this project.'))
       .finally(() => setLoading(false));
+  };
+
+  const addSample = async () => {
+    setError('');
+    setProgress('Adding sample tickets...');
+    try {
+      let done = 0;
+      let total = 1;
+      while (done < total) {
+        const result = await invoke('addSample', { projectKey: project.value, offset: done });
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        ({ done, total } = result);
+        setProgress(`Added ${done} of ${total} sample tickets...`);
+      }
+      // Jira search can take a moment to see new tickets.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      run(project);
+    } catch {
+      setError('Could not add all the sample tickets.');
+    } finally {
+      setProgress('');
+    }
   };
 
   return (
@@ -75,6 +111,18 @@ const App = () => {
       )}
       {loading && <Spinner />}
       {data && <Results data={data} />}
+      {data && !data.sample && (
+        <Stack space="space.100">
+          <Text>
+            No history to try this on? Use an empty test project. This creates real tickets labelled vouch-sample in{' '}
+            {project.label}.
+          </Text>
+          <Button onClick={addSample} isDisabled={Boolean(progress)}>
+            Load sample data into {project.label}
+          </Button>
+        </Stack>
+      )}
+      {progress && <Text>{progress}</Text>}
     </Stack>
   );
 };

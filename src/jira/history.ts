@@ -14,10 +14,14 @@ export interface JiraIssue {
 const INCIDENT_LABEL = 'incident';
 /** Marks a ticket whose change led to a problem. It is an outcome, not an area. */
 export const CAUSED_LABEL = 'caused-incident';
+/** Marks made-up demo tickets. */
+export const SAMPLE_LABEL = 'vouch-sample';
+
+const NOT_AREAS = [INCIDENT_LABEL, CAUSED_LABEL, SAMPLE_LABEL];
 
 export function areasOf(issue: JiraIssue): string[] {
   const components = (issue.fields.components ?? []).map((c) => c.name);
-  const labels = (issue.fields.labels ?? []).filter((l) => l !== INCIDENT_LABEL && l !== CAUSED_LABEL);
+  const labels = (issue.fields.labels ?? []).filter((l) => !NOT_AREAS.includes(l));
   return [...new Set([...components, ...labels])];
 }
 
