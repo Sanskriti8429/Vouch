@@ -2,76 +2,64 @@
 
 **Spend human review where it matters.**
 
-Vouch is an Atlassian Forge app for software teams that assign Jira work to AI agents. It helps decide which work needs a human review, and why.
+Vouch is an Atlassian Forge app for software teams that hand more work to AI agents and cannot check all of it equally. For each Jira ticket it says how much human attention it needs and why, records who approved it, and shows what its rules would have caught in the past.
 
-> **Status: in development.** This README describes the planned product. Features are ticked in the [Roadmap](#roadmap) once they work.
+## Features
 
-## The problem
+- **Decision on every ticket.** An issue panel shows **Cleared**, **Needs review** or **Humans only**, with plain-language reasons.
+- **Recorded approval.** A person approves a held ticket. Vouch stores who and when. The assignee cannot approve their own ticket, and the approval expires if the title, components, labels or decision change.
+- **Backtest.** A project page replays past tickets and compares how many each rule would have held, and how many problem tickets it would have caught.
+- **Sample data.** One click creates made-up history in a test project.
+- **Rovo agent.** Ask why a ticket was held, or what the rules would have caught.
+- **MCP tools.** The same two actions are declared through `rovo:mcp`. They have not yet been tested with an external client.
 
-Teams cannot review everything agents do with equal care. A typo fix and a change to login code should not get the same scrutiny. And if "safe" work is never checked, a team never learns when that judgement was wrong.
+## How a decision is made
 
-## How it works
+A ticket's *areas* are its components and labels.
 
-1. A Jira ticket is assigned to an AI agent.
-2. Vouch collects context: components, linked incidents, related Confluence decisions and labels.
-3. It marks the ticket **Cleared**, **Needs review** or **Humans only**, with plain-language reasons.
-4. A workflow validator stops held tickets from closing without approval.
-5. A backtest compares review effort against problems caught.
-6. Review outcomes update the risk estimates. A person approves any rule change.
-
-## The algorithm: audit-aware review budgeting
-
-1. **Graph risk.** Personalised PageRank runs from past incidents over tickets and components, with recent incidents weighted more. The score is converted into a starting failure chance, `p0`. Vouch replays older history to check whether this predicts later incidents better than a simple incident count, and uses the count unless the graph is clearly better.
-2. **Agent record.** `p = (k * p0 + n * f) / (k + n)`
-   - `n`: past reviews of this agent in this area
-   - `f`: weighted failure rate from those reviews
-   - `k`: how much to trust the graph estimate
-3. **Review budget.** Tickets are ranked by `p * impact / reviewMinutes` and picked until the time is used up.
-4. **Optional random audits.** Off by default. When on, a small share of unpicked tickets is reviewed anyway, and each result is weighted by `1 / audit probability` when calculating `f`. This is insurance against blind spots and has a cost: in our simulations it caught more of them but fewer failures overall.
-
-These are established methods. Vouch applies them together to Jira and Confluence context.
-
-**Limits:** estimates are weak when there is little history. Simulation results show how the method behaves under stated assumptions, not real-world performance.
-
-## Tech stack
-
-| Part | Choice |
+| If | Decision |
 |---|---|
-| Platform | Atlassian Forge |
-| Language | TypeScript |
-| Interface | Forge UI Kit |
-| Data | Jira and Confluence REST APIs |
-| Storage | Forge key-value store |
-| Agent | `rovo:agent` with actions |
-| External AI tools | `rovo:mcp` |
-| Tests | Vitest |
+| Labelled `humans-only` | Humans only |
+| No component or label | Needs review |
+| Touches a sensitive area (login, authentication, payments, billing, security) that has had incidents | Humans only |
+| Touches a sensitive area, or an area with a high estimated risk | Needs review |
+| Otherwise | Cleared |
 
-## Setup
+Risk for an area comes from past incidents, weighting recent ones more. Vouch also tries a graph method (Personalised PageRank over areas that appear together) and uses it only if it predicted later incidents clearly better than a simple count.
 
-These steps apply once the app code is in the repository.
+## How to teach Vouch about your history
+
+- Label incident tickets `incident`.
+- Label a ticket that caused a problem `caused-incident`, or link it to the incident.
+
+## Limits
+
+- Vouch advises and records. It does not stop a ticket being closed.
+- It assesses every ticket, whether a person or an agent is working on it.
+- It does not yet learn from review outcomes.
+- Editing only the description does not expire an approval.
+- The ticket panel reads the newest 100 tickets and 100 incidents. The backtest reads the newest 500.
+- The backtest uses each ticket's labels and components as they are today.
+- The risk estimate is a rule of thumb, not a measured probability.
+
+## Simulation
+
+`npm run simulate` compares review strategies on generated data, and `npm run graph-test` compares the graph with a simple count. These explore ideas beyond what the app does today, including review budgets and random audits. The results depend on the assumptions in the code and are not evidence of real-world performance.
+
+## Built with
+
+Atlassian Forge (UI Kit, resolvers, key-value storage, `rovo:agent`, `action`, `rovo:mcp`), the Jira REST API, TypeScript and Vitest.
+
+## Development
+
+Requires Node.js 22 or 24 and the Forge CLI. To run your own copy, `forge register` gives the app your own ID.
 
 ```bash
-npm install -g @forge/cli
 npm install
-forge login
-forge register
-forge deploy -e development
-forge install -e development
 npm test
+forge register
+forge deploy
+forge install
 ```
 
-You need a current Node.js LTS release and an Atlassian developer site.
-
-## Roadmap
-
-- [x] Risk engine with tests
-- [x] Review budget and optional random audits
-- [x] Simulation comparing random review, priority labels and risk budgeting with and without audits
-- [ ] Jira and Confluence context collection
-- [ ] Issue panel showing each decision and its reasons
-- [ ] Project page with rules and backtest
-- [ ] Workflow validator
-- [ ] Clear behaviour when a project has no history
-- [ ] Sample data loader
-- [ ] Rovo agent and MCP tools
-- [ ] Least-privilege permissions review
+[Privacy policy](PRIVACY.md)
