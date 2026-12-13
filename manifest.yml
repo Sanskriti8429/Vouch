@@ -5,14 +5,14 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: Global page
+      title: Vouch
   jira:issuePanel:
     - key: jira-issue-panel
       resource: main-ui-kit/entry-2
       resolver:
         function: resolver-2
       render: native
-      title: Issue panel
+      title: Vouch
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   function:
     - key: resolver
@@ -25,6 +25,9 @@ resources:
     entry:
       entry: jira-global-page.jsx
       entry-2: jira-issue-panel.jsx
+permissions:
+  scopes:
+    - read:jira-work
 app:
   runtime:
     name: nodejs24.x
