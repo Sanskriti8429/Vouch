@@ -1,13 +1,20 @@
-import { assessTicket, backtestProject } from './jira/assess';
+import { ticketStatus } from './jira/approvals';
+import { backtestProject } from './jira/assess';
 
 const LEVELS = { cleared: 'Cleared', review: 'Needs review', humans: 'Humans only' };
+const APPROVAL = {
+  'not-needed': 'Not needed',
+  waiting: 'Waiting for a person to approve',
+  approved: 'Approved by a person',
+  outdated: 'Outdated: the ticket changed after approval',
+};
 
 export async function explainTicket(payload) {
   const issueKey = payload?.issueKey || payload?.context?.jira?.issueKey;
   if (!issueKey) return { error: 'No ticket key was given. Ask the user which ticket they mean.' };
   try {
-    const { level, reasons } = await assessTicket(issueKey);
-    return { issueKey, decision: LEVELS[level], reasons };
+    const { level, reasons, state, approvedAt } = await ticketStatus(issueKey);
+    return { issueKey, decision: LEVELS[level], reasons, approval: APPROVAL[state], approvedAt };
   } catch {
     return { error: `Could not read ${issueKey}. It may not exist, or the user may not have access.` };
   }

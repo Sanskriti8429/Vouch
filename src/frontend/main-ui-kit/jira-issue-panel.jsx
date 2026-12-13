@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
+import ForgeReconciler, {
+  Button, Inline, List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Text, User,
+} from '@forge/react';
 import { invoke } from '@forge/bridge';
 
 const LEVELS = {
@@ -9,12 +11,28 @@ const LEVELS = {
 };
 
 const App = () => {
-  const [decision, setDecision] = useState(null);
+  const [ticket, setTicket] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    invoke('getDecision').then(setDecision).catch(() => setFailed(true));
+    invoke('getDecision').then(setTicket).catch(() => setFailed(true));
   }, []);
+
+  const approve = async () => {
+    setSaving(true);
+    setMessage('');
+    try {
+      const result = await invoke('approve');
+      if (result.error) setMessage(result.error);
+      else setTicket(result.status);
+    } catch {
+      setMessage('The approval could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (failed) {
     return (
@@ -23,19 +41,44 @@ const App = () => {
       </SectionMessage>
     );
   }
-  if (!decision) return <Spinner />;
+  if (!ticket) return <Spinner />;
 
-  const level = LEVELS[decision.level];
+  const level = LEVELS[ticket.level];
   return (
-    <Stack space="space.100">
+    <Stack space="space.150">
       <Lozenge appearance={level.appearance}>{level.label}</Lozenge>
       <List type="unordered">
-        {decision.reasons.map((reason) => (
+        {ticket.reasons.map((reason) => (
           <ListItem key={reason}>
             <Text>{reason}</Text>
           </ListItem>
         ))}
       </List>
+
+      {ticket.state === 'approved' && (
+        <SectionMessage appearance="success" title="Review recorded">
+          <Inline space="space.100" alignBlock="center">
+            <Text>Approved by</Text>
+            <User accountId={ticket.approvedBy} />
+            <Text>on {new Date(ticket.approvedAt).toLocaleString()}</Text>
+          </Inline>
+        </SectionMessage>
+      )}
+      {ticket.state === 'outdated' && (
+        <SectionMessage appearance="warning">
+          <Text>This ticket changed after it was approved. It needs another review.</Text>
+        </SectionMessage>
+      )}
+      {(ticket.state === 'waiting' || ticket.state === 'outdated') && (
+        <Button appearance="primary" onClick={approve} isDisabled={saving}>
+          Approve after review
+        </Button>
+      )}
+      {message && (
+        <SectionMessage appearance="error">
+          <Text>{message}</Text>
+        </SectionMessage>
+      )}
     </Stack>
   );
 };

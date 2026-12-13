@@ -1,8 +1,10 @@
 import Resolver from '@forge/resolver';
-import { assessTicket } from '../jira/assess';
+import { approveTicket, ticketStatus } from '../jira/approvals';
 
 const resolver = new Resolver();
 
-resolver.define('getDecision', ({ context }) => assessTicket(context.extension.issue.key));
+resolver.define('getDecision', ({ context }) => ticketStatus(context.extension.issue.key));
+
+resolver.define('approve', ({ context }) => approveTicket(context.extension.issue.key, context.accountId));
 
 export const handler = resolver.getDefinitions();

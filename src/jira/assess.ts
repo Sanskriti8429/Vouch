@@ -3,12 +3,12 @@ import { backtest } from '../engine/backtest';
 import { decide } from '../engine/decide';
 import { SAMPLE_LABEL, areasOf, incidentsFrom, linksFrom, type JiraIssue } from './history';
 
-const FIELDS = 'components,labels,created,priority,issuelinks,project';
+const FIELDS = 'components,labels,created,priority,issuelinks,project,summary,assignee';
 const MAX_ISSUES = 500;
 
 export const cleanKey = (key: unknown) => String(key ?? '').replace(/[^A-Za-z0-9_-]/g, '');
 
-async function getJson(path: ReturnType<typeof route>) {
+export async function getJson(path: ReturnType<typeof route>) {
   const response = await api.asUser().requestJira(path, { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`Jira request failed with status ${response.status}`);
   return response.json();
@@ -33,8 +33,20 @@ export async function assessTicket(issueKey: unknown) {
     search(`project = "${project}" AND labels = incident ORDER BY created DESC`),
   ]);
   const others = (issues: JiraIssue[] = []) => issues.filter((i) => i.key !== current.key);
+  const areas = areasOf(current);
+  const decision = decide({ areas }, linksFrom(others(recent.issues)), incidentsFrom(others(past.issues)));
 
-  return decide({ areas: areasOf(current) }, linksFrom(others(recent.issues)), incidentsFrom(others(past.issues)));
+  return {
+    ...decision,
+    issueId: String(current.id),
+    assigneeId: current.fields.assignee?.accountId as string | undefined,
+    reviewed: {
+      summary: String(current.fields.summary ?? ''),
+      // The humans-only label is part of what was reviewed.
+      areas,
+      level: decision.level,
+    },
+  };
 }
 
 export async function backtestProject(projectKey: unknown) {

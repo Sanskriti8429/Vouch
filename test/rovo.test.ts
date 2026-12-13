@@ -16,6 +16,8 @@ vi.mock('@forge/api', () => ({
   },
 }));
 
+vi.mock('@forge/kvs', () => ({ kvs: { get: async () => undefined, set: async () => {} } }));
+
 // @ts-ignore plain JavaScript module
 const { explainTicket, reviewRules } = await import('../src/rovo');
 
