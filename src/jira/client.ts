@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import api, { route } from '@forge/api';
 import { isIncidentType, type JiraIssue } from './history';
 
@@ -5,8 +6,14 @@ export const FIELDS = 'components,labels,created,priority,issuelinks,project,sum
 
 export const cleanKey = (key: unknown) => String(key ?? '').replace(/[^A-Za-z0-9_-]/g, '');
 
+const appAccess = new AsyncLocalStorage<boolean>();
+
+/** Workflow rules run for Jira rather than for a signed-in page, so they read as the app. */
+export const asApp = <T>(work: () => Promise<T>) => appAccess.run(true, work);
+
 export async function getJson(path: ReturnType<typeof route>) {
-  const response = await api.asUser().requestJira(path, { headers: { Accept: 'application/json' } });
+  const actor = appAccess.getStore() ? api.asApp() : api.asUser();
+  const response = await actor.requestJira(path, { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`Jira request failed with status ${response.status}`);
   return response.json();
 }

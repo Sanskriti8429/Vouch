@@ -9,6 +9,7 @@ Vouch is an Atlassian Forge app for software teams that hand more work to AI age
 - **Decision on every ticket.** An issue panel shows **Cleared**, **Needs review** or **Humans only**, with plain-language reasons.
 - **Recorded review.** A person approves a held ticket or sends it back with a reason. The assignee cannot review their own ticket, and the review expires if the title, components, labels or decision change.
 - **Learning from reviews.** Vouch counts how often work is sent back in each area, separately for agents and people. With enough evidence it suggests trusting an area or always reviewing it, and a project administrator decides.
+- **Block closing.** An administrator can add the workflow rule **Vouch: review required** to a transition, such as the one into Done. A held ticket cannot take it until a person approves.
 - **Review queue.** One page lists a project's open tickets with their decisions and review status, waiting ones first.
 - **Team rules.** A project administrator chooses the sensitive areas and how strict to be, tests them on past tickets, then applies them.
 - **Review budget.** Say how much of the work a person can review. Vouch suggests a level, chosen on older tickets and checked on newer ones, charts problems caught against work reviewed, and points out areas that keep causing problems.
@@ -52,7 +53,7 @@ Vouch needs no setup if your project already records incidents.
 
 ## Limits
 
-- Vouch advises and records. It does not stop a ticket being closed.
+- Vouch blocks a ticket only on transitions where its workflow rule has been added. If it cannot check a ticket, it blocks, and an administrator can remove the rule.
 - Agent detection relies on Jira marking the assignee as an app account. It has not been tested with a real agent.
 - The review queue shows the newest 100 open tickets.
 - A review records what a person decided. It does not show whether that decision was right.
@@ -69,7 +70,7 @@ Vouch needs no setup if your project already records incidents.
 
 ## Built with
 
-Atlassian Forge (UI Kit, resolvers, key-value storage, `rovo:agent`, `action`, `rovo:mcp`), the Jira REST API, TypeScript and Vitest.
+Atlassian Forge (UI Kit, resolvers, key-value storage, `rovo:agent`, `action`, `rovo:mcp`, `jira:workflowValidator`), the Jira REST API, TypeScript and Vitest.
 
 ## Development
 

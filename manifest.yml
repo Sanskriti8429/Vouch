@@ -61,7 +61,17 @@ modules:
           type: string
           required: true
           description: The Jira project key, for example VD.
+  jira:workflowValidator:
+    - key: vouch-gate
+      name: "Vouch: review required"
+      description: Stops the transition until a held ticket has been approved in the Vouch panel.
+      function: vouch-gate-fn
+      projectTypes:
+        - company-managed
+        - team-managed
   function:
+    - key: vouch-gate-fn
+      handler: gate.validate
     - key: explain-ticket-fn
       handler: rovo.explainTicket
     - key: review-rules-fn
