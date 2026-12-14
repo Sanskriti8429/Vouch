@@ -44,8 +44,16 @@ const Count = ({ label, value }) => (
   </Box>
 );
 
+const FILTERS = [
+  { label: 'All open tickets', value: 'all', test: () => true },
+  { label: 'Waiting for a person', value: 'waiting', test: (r) => ['waiting', 'outdated', 'changes'].includes(r.state) },
+  { label: 'Assigned to agents', value: 'agents', test: (r) => r.agent },
+];
+
 const Queue = ({ data }) => {
+  const [filter, setFilter] = useState(FILTERS[0]);
   const count = (test) => data.rows.filter(test).length;
+  const shown = data.rows.filter(FILTERS.find((f) => f.value === filter.value).test);
   return (
     <Stack space="space.200">
       <Inline space="space.200">
@@ -54,11 +62,16 @@ const Queue = ({ data }) => {
         <Count label="Cleared" value={count((r) => r.level === 'cleared')} />
         <Count label="Assigned to agents" value={count((r) => r.agent)} />
       </Inline>
+      <Select
+        options={FILTERS.map(({ label, value }) => ({ label, value }))}
+        value={{ label: filter.label, value: filter.value }}
+        onChange={setFilter}
+      />
       <DynamicTable
         head={{ cells: cells('Ticket', 'Title', 'Decision', 'Review', 'Main reason') }}
         rowsPerPage={15}
-        emptyView="No open tickets."
-        rows={data.rows.map((r) => ({
+        emptyView="No tickets match."
+        rows={shown.map((r) => ({
           key: r.key,
           cells: cells(
             <Link href={`/browse/${r.key}`} openNewTab>{r.key}</Link>,
@@ -132,14 +145,16 @@ const Budget = ({ data, budget, onBudget, onUse, onAddArea }) => {
   }
   const chosen = data.budgets.find((b) => b.budget === budget.value)?.recommendation;
   const share = (point) => Math.round((100 * point.held) / point.tickets);
-  // Picking at random catches about the same share of problems as the share of work it reviews.
-  const points = new Map(data.curve.map((p) => [share(p), Math.round((100 * p.caught) / p.problems)]));
-  const chart = [...points]
-    .sort(([a], [b]) => a - b)
-    .flatMap(([held, caught]) => [
-      { held: `${held}%`, caught, rule: 'Vouch' },
-      { held: `${held}%`, caught: held, rule: 'Picking at random' },
-    ]);
+  // Evenly spaced review budgets, so the slopes are true. Budgets no level can meet are left out.
+  const chart = [30, 40, 50, 60, 70, 80].flatMap((limit) => {
+    const fits = data.curve.filter((p) => share(p) <= limit);
+    if (fits.length === 0) return [];
+    const best = Math.max(...fits.map((p) => p.caught));
+    return [
+      { held: `${limit}%`, caught: Math.round((100 * best) / data.curve[0].problems), rule: 'Vouch' },
+      { held: `${limit}%`, caught: limit, rule: 'Picking at random' },
+    ];
+  });
   return (
     <Stack space="space.150">
       <Text>How much of your team's work can a person review?</Text>
@@ -164,7 +179,7 @@ const Budget = ({ data, budget, onBudget, onUse, onAddArea }) => {
         </SectionMessage>
       )}
       <LineChart
-        title="Share of problems caught (%) for each share of work reviewed"
+        title="Problems caught (%) if you can review up to this share of work"
         data={chart}
         xAccessor="held"
         yAccessor="caught"
@@ -406,6 +421,17 @@ const App = () => {
   return (
     <Stack space="space.200">
       <Text>Spend human review where it matters.</Text>
+      {!project && (
+        <SectionMessage appearance="information" title="How Vouch works">
+          <Stack space="space.050">
+            <Text>1. Set your rules and test them on past tickets.</Text>
+            <Text>2. Every ticket is marked Cleared, Needs review or Humans only, with reasons.</Text>
+            <Text>3. A person approves held work, or sends it back.</Text>
+            <Text>4. Areas that keep passing review can earn trust.</Text>
+            <Text>To stop held tickets being closed, add the workflow rule "Vouch: review required".</Text>
+          </Stack>
+        </SectionMessage>
+      )}
       {projects ? <Select options={projects} onChange={open} placeholder="Choose a project" /> : <Spinner />}
       {busy && (
         <Inline space="space.100" alignBlock="center">

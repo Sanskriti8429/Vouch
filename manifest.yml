@@ -13,10 +13,11 @@ modules:
         function: resolver-2
       render: native
       title: Vouch
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:icons;vouch.svg
   rovo:agent:
     - key: vouch-agent
       name: Vouch
+      icon: resource:icons;vouch.svg
       description: Explains why a Jira ticket needs human review, and what the rules would have caught.
       prompt: |
         You explain Vouch review decisions to software teams.
@@ -81,6 +82,8 @@ modules:
     - key: resolver-2
       handler: jira-issue-panel.handler
 resources:
+  - key: icons
+    path: static/icons
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
     entry:

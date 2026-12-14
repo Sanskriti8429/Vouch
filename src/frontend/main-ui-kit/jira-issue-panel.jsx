@@ -10,6 +10,14 @@ const LEVELS = {
   humans: { label: 'Humans only', appearance: 'removed' },
 };
 
+const NEXT = {
+  'not-needed': 'No review needed. This ticket can be closed.',
+  waiting: 'Next: someone other than the assignee reviews the work.',
+  outdated: 'Next: review it again.',
+  changes: 'Next: make the changes, then ask for another review.',
+  approved: 'Reviewed. This ticket can be closed.',
+};
+
 const App = () => {
   const [ticket, setTicket] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -48,6 +56,7 @@ const App = () => {
   return (
     <Stack space="space.150">
       <Lozenge appearance={level.appearance}>{level.label}</Lozenge>
+      <Text>{NEXT[ticket.state]}</Text>
       <List type="unordered">
         {ticket.reasons.map((reason) => (
           <ListItem key={reason}>
