@@ -17,7 +17,7 @@ When someone reviews a work item, Vouch stores:
 - whether it was approved or sent back, and the reason typed when sending it back
 - a copy of the work item's title, labels, components and review decision, to detect later changes
 
-For learning from reviews, Vouch also keeps a history of reviews: the work item's ID, its labels and components, whether it was assigned to an agent, the outcome and the time. This history holds no account IDs or typed reasons.
+For learning from reviews, Vouch also keeps a history of reviews: the work item's ID, its labels and components, whether it was assigned to an agent, the outcome, the time and the reason typed when sending work back. This history holds no account IDs. Send-back reasons are shown to people and agents working on tickets in the same areas of that project, so do not put personal or secret information in them.
 
 When a project administrator changes a project's review rules, Vouch also stores the chosen sensitive area words and strictness level for that project.
 

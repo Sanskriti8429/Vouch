@@ -1,10 +1,11 @@
 import { route } from '@forge/api';
 import { backtest } from '../engine/backtest';
+import type { PastTicket } from '../engine/brief';
 import { choosePrior, type PriorChoice } from '../engine/choosePrior';
 import { applyRules } from '../engine/decide';
 import { cleanRules, type Rules } from '../engine/rules';
 import { FIELDS, cleanKey, getJson, incidentJql, search } from './client';
-import { SAMPLE_LABEL, areasOf, incidentsFrom, isAgent, linksFrom, type JiraIssue } from './history';
+import { SAMPLE_LABEL, areasOf, incidentsFrom, isAgent, isProblem, linksFrom, type JiraIssue } from './history';
 import { loadRules } from './rulesStore';
 
 export { cleanKey, getJson };
@@ -15,7 +16,16 @@ export interface Context {
   rules: Rules;
   incidentIssues: JiraIssue[];
   prior: PriorChoice;
+  /** Recent changes that led to a problem. */
+  causeIssues: JiraIssue[];
 }
+
+export const pastTicket = (issue: JiraIssue): PastTicket => ({
+  key: issue.key,
+  summary: String(issue.fields.summary ?? ''),
+  areas: areasOf(issue),
+  created: Date.parse(issue.fields.created ?? '') || 0,
+});
 
 /** The project history every decision is based on. The panel and the queue share it, so they agree. */
 export async function loadContext(projectKey: string): Promise<Context> {
@@ -27,7 +37,9 @@ export async function loadContext(projectKey: string): Promise<Context> {
   ]);
   const incidentIssues = past.issues ?? [];
   const prior = choosePrior(linksFrom(recent.issues ?? []), incidentsFrom(incidentIssues));
-  return { rules, incidentIssues, prior };
+  const incidentKeys = new Set(incidentIssues.map((i) => i.key));
+  const causeIssues = (recent.issues ?? []).filter((i) => !incidentKeys.has(i.key) && isProblem(i, incidentKeys));
+  return { rules, incidentIssues, prior, causeIssues };
 }
 
 export function assessIssue(issue: JiraIssue & { id?: string }, context: Context) {
@@ -49,7 +61,14 @@ export async function assessTicket(issueKey: unknown) {
   const key = cleanKey(issueKey);
   const issue = await getJson(route`/rest/api/3/issue/${key}?fields=${FIELDS}`);
   const projectKey: string = issue.fields.project.key;
-  return { ...assessIssue(issue, await loadContext(projectKey)), projectKey };
+  const context = await loadContext(projectKey);
+  return {
+    ...assessIssue(issue, context),
+    projectKey,
+    key,
+    incidentTickets: context.incidentIssues.map(pastTicket),
+    causeTickets: context.causeIssues.map(pastTicket),
+  };
 }
 
 /** Replays the project with the saved rules, or with draft rules being tried out. */

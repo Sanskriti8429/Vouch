@@ -21,6 +21,24 @@ export async function explainTicket(payload) {
   }
 }
 
+export async function workBrief(payload) {
+  const issueKey = payload?.issueKey || payload?.context?.jira?.issueKey;
+  if (!issueKey) return { error: 'No ticket key was given. Ask which ticket the work is for.' };
+  try {
+    const { level, state, brief } = await ticketStatus(issueKey, { brief: true });
+    return {
+      issueKey,
+      decision: LEVELS[level],
+      approval: APPROVAL[state],
+      pastIncidents: brief.incidents.map(({ key, summary, areas }) => ({ key, summary, areas })),
+      changesThatCausedProblems: brief.causes.map(({ key, summary, areas }) => ({ key, summary, areas })),
+      reviewerFeedbackOnEarlierWork: brief.sentBack,
+    };
+  } catch {
+    return { error: `Could not read ${issueKey}. It may not exist, or the user may not have access.` };
+  }
+}
+
 export async function reviewRules(payload) {
   const projectKey = payload?.projectKey || payload?.context?.jira?.projectKey;
   if (!projectKey) return { error: 'No project key was given. Ask the user which project they mean.' };

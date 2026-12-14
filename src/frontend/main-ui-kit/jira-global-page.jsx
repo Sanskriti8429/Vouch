@@ -248,7 +248,7 @@ const Learning = ({ data, canEdit, busy, onApply, onRemove, onSample, showSample
       />
       {showSample && (
         <Inline>
-          <Button onClick={onSample} isDisabled={busy || !canEdit}>Add sample reviews</Button>
+          <Button onClick={onSample} isDisabled={busy || !canEdit}>Add or refresh sample reviews</Button>
         </Inline>
       )}
     </Stack>
@@ -367,7 +367,10 @@ const App = () => {
     attempt('Adding sample reviews...', async () => {
       const result = await invoke('addSampleReviews', { projectKey: project.value });
       if (result.error) setNotice({ kind: 'error', text: result.error });
-      else setLearning(result);
+      else {
+        setLearning(result);
+        setNotice({ kind: 'success', text: 'Sample reviews are in place. Open an api ticket to see their reasons in the brief.' });
+      }
     }, 'Could not add the sample reviews.');
 
   const preview = () =>
@@ -502,7 +505,7 @@ const App = () => {
                 onApply={apply}
                 onRemove={removeTrust}
                 onSample={sampleReviews}
-                showSample={results.sample && !learning.sample}
+                showSample={results.sample}
               />
             </Box>
           </TabPanel>

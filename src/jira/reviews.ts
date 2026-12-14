@@ -25,6 +25,7 @@ export async function loadReviews(projectKey: string): Promise<ReviewRecord[]> {
 
 /** Made-up review history for trying Vouch out. Fixed keys, so adding it twice changes nothing. */
 export async function addSampleReviews(projectKey: string) {
+  const reasons = ['No test for the changed response', 'Old clients were not considered'];
   const groups = [
     { area: 'docs', agent: true, approved: 14, sentBack: 0 },
     { area: 'search', agent: false, approved: 13, sentBack: 0 },
@@ -38,6 +39,7 @@ export async function addSampleReviews(projectKey: string) {
       outcome: i < sentBack ? 'changes' : 'approved',
       at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
       sample: true,
+      ...(i < sentBack ? { note: `[Sample] ${reasons[i % reasons.length]}` } : {}),
     })),
   );
   for (const record of records) await recordReview(projectKey, record);

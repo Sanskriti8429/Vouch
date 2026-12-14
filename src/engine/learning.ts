@@ -7,6 +7,8 @@ export interface ReviewRecord {
   outcome: 'approved' | 'changes';
   at: string;
   sample?: boolean;
+  /** Why the work was sent back. Shown to whoever works in the same areas next. */
+  note?: string;
 }
 
 export interface AreaRecord {

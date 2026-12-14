@@ -1,15 +1,22 @@
 import { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
+import { buildBrief } from '../engine/brief';
 import { approvalState, fingerprint, refusal, type Approval } from '../engine/approval';
 import { assessTicket } from './assess';
-import { recordReview } from './reviews';
+import { loadReviews, recordReview } from './reviews';
 import { cleanKey, getJson } from './client';
 
 const storageKey = (issueId: string) => `approval-${issueId}`;
 
 /** What the panel and the agent show: the decision plus any approval. */
-export async function ticketStatus(issueKey: unknown) {
+export async function ticketStatus(issueKey: unknown, options: { brief?: boolean } = {}) {
   const ticket = await assessTicket(issueKey);
+  let brief;
+  if (options.brief) {
+    // A missing review history must not stop the decision being shown.
+    const reviews = await loadReviews(ticket.projectKey).catch(() => []);
+    brief = buildBrief(ticket.reviewed.areas, ticket.key, ticket.incidentTickets, ticket.causeTickets, reviews);
+  }
   const approval = await kvs.get<Approval>(storageKey(ticket.issueId));
   return {
     level: ticket.level,
@@ -18,6 +25,7 @@ export async function ticketStatus(issueKey: unknown) {
     approvedBy: approval?.by,
     approvedAt: approval?.at,
     note: approval?.note,
+    ...(brief ? { brief } : {}),
   };
 }
 
@@ -48,6 +56,7 @@ export async function reviewTicket(issueKey: unknown, userId: string, outcome: u
     agent: ticket.agent,
     outcome: approval.outcome!,
     at: approval.at,
+    ...(sentBack ? { note: why } : {}),
   });
-  return { status: await ticketStatus(key) };
+  return { status: await ticketStatus(key, { brief: true }) };
 }

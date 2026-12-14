@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Button, Inline, List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Text, Textfield, User,
+  Button, Heading, Inline, Link, List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Text, Textfield, User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -16,6 +16,37 @@ const NEXT = {
   outdated: 'Next: review it again.',
   changes: 'Next: make the changes, then ask for another review.',
   approved: 'Reviewed. This ticket can be closed.',
+};
+
+const Tickets = ({ title, tickets }) =>
+  tickets.length > 0 && (
+    <Stack space="space.050">
+      <Text>{title}</Text>
+      {tickets.map((t) => (
+        <Text key={t.key}>
+          <Link href={`/browse/${t.key}`} openNewTab>{t.key}</Link> {t.summary} ({t.areas.join(', ')})
+        </Text>
+      ))}
+    </Stack>
+  );
+
+const Brief = ({ brief, open }) => {
+  if (!brief || brief.incidents.length + brief.causes.length + brief.sentBack.length === 0) return null;
+  return (
+    <Stack space="space.100">
+      <Heading as="h4">{open ? 'Check before approving' : 'Past problems in these areas'}</Heading>
+      {brief.sentBack.length > 0 && (
+        <Stack space="space.050">
+          <Text>Earlier work was sent back because:</Text>
+          {brief.sentBack.map((s) => (
+            <Text key={s.note}>"{s.note}" ({s.areas.join(', ')})</Text>
+          ))}
+        </Stack>
+      )}
+      <Tickets title="Incidents:" tickets={brief.incidents} />
+      <Tickets title="Changes that caused problems:" tickets={brief.causes} />
+    </Stack>
+  );
 };
 
 const App = () => {
@@ -64,6 +95,8 @@ const App = () => {
           </ListItem>
         ))}
       </List>
+
+      <Brief brief={ticket.brief} open={['waiting', 'outdated', 'changes'].includes(ticket.state)} />
 
       {ticket.state === 'approved' && (
         <SectionMessage appearance="success" title="Review recorded">
