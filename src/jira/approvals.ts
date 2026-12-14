@@ -1,7 +1,8 @@
 import { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { approvalState, fingerprint, refusal, type Approval } from '../engine/approval';
-import { assessTicket, cleanKey, getJson } from './assess';
+import { assessTicket } from './assess';
+import { cleanKey, getJson } from './client';
 
 const storageKey = (issueId: string) => `approval-${issueId}`;
 

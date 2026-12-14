@@ -1,56 +1,61 @@
-import api, { route } from '@forge/api';
+import { route } from '@forge/api';
 import { backtest } from '../engine/backtest';
-import { decide } from '../engine/decide';
-import { SAMPLE_LABEL, areasOf, incidentsFrom, linksFrom, type JiraIssue } from './history';
+import { choosePrior, type PriorChoice } from '../engine/choosePrior';
+import { applyRules } from '../engine/decide';
+import { cleanRules, type Rules } from '../engine/rules';
+import { FIELDS, cleanKey, getJson, incidentJql, search } from './client';
+import { SAMPLE_LABEL, areasOf, incidentsFrom, isAgent, linksFrom, type JiraIssue } from './history';
+import { loadRules } from './rulesStore';
 
-const FIELDS = 'components,labels,created,priority,issuelinks,project,summary,assignee';
+export { cleanKey, getJson };
+
 const MAX_ISSUES = 500;
 
-export const cleanKey = (key: unknown) => String(key ?? '').replace(/[^A-Za-z0-9_-]/g, '');
-
-export async function getJson(path: ReturnType<typeof route>) {
-  const response = await api.asUser().requestJira(path, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`Jira request failed with status ${response.status}`);
-  return response.json();
+export interface Context {
+  rules: Rules;
+  incidentIssues: JiraIssue[];
+  prior: PriorChoice;
 }
 
-async function search(jql: string, token = ''): Promise<{ issues?: JiraIssue[]; nextPageToken?: string }> {
-  return getJson(
-    token
-      ? route`/rest/api/3/search/jql?jql=${jql}&fields=${FIELDS}&maxResults=100&nextPageToken=${token}`
-      : route`/rest/api/3/search/jql?jql=${jql}&fields=${FIELDS}&maxResults=100`,
-  );
-}
-
-/** The decision for one ticket, using the rest of its project as history. */
-export async function assessTicket(issueKey: unknown) {
-  const key = cleanKey(issueKey);
-  const current = await getJson(route`/rest/api/3/issue/${key}?fields=${FIELDS}`);
-  const project = cleanKey(current.fields.project.key);
-
-  const [recent, past] = await Promise.all([
+/** The project history every decision is based on. The panel and the queue share it, so they agree. */
+export async function loadContext(projectKey: string): Promise<Context> {
+  const project = cleanKey(projectKey);
+  const [rules, recent, past] = await Promise.all([
+    loadRules(project),
     search(`project = "${project}" ORDER BY created DESC`),
-    search(`project = "${project}" AND labels = incident ORDER BY created DESC`),
+    incidentJql(project).then((jql) => search(jql)),
   ]);
-  const others = (issues: JiraIssue[] = []) => issues.filter((i) => i.key !== current.key);
-  const areas = areasOf(current);
-  const decision = decide({ areas }, linksFrom(others(recent.issues)), incidentsFrom(others(past.issues)));
+  const incidentIssues = past.issues ?? [];
+  const prior = choosePrior(linksFrom(recent.issues ?? []), incidentsFrom(incidentIssues));
+  return { rules, incidentIssues, prior };
+}
 
+export function assessIssue(issue: JiraIssue & { id?: string }, context: Context) {
+  const areas = areasOf(issue);
+  const agent = isAgent(issue);
+  // A ticket is never counted as its own history.
+  const incidents = incidentsFrom(context.incidentIssues.filter((i) => i.key !== issue.key));
+  const decision = applyRules({ areas, agent }, context.prior, incidents, context.rules);
   return {
     ...decision,
-    issueId: String(current.id),
-    assigneeId: current.fields.assignee?.accountId as string | undefined,
-    reviewed: {
-      summary: String(current.fields.summary ?? ''),
-      // The humans-only label is part of what was reviewed.
-      areas,
-      level: decision.level,
-    },
+    agent,
+    issueId: String(issue.id),
+    assigneeId: issue.fields.assignee?.accountId,
+    reviewed: { summary: String(issue.fields.summary ?? ''), areas, level: decision.level },
   };
 }
 
-export async function backtestProject(projectKey: unknown) {
-  const jql = `project = "${cleanKey(projectKey)}" ORDER BY created DESC`;
+export async function assessTicket(issueKey: unknown) {
+  const key = cleanKey(issueKey);
+  const issue = await getJson(route`/rest/api/3/issue/${key}?fields=${FIELDS}`);
+  return assessIssue(issue, await loadContext(issue.fields.project.key));
+}
+
+/** Replays the project with the saved rules, or with draft rules being tried out. */
+export async function backtestProject(projectKey: unknown, draft?: unknown) {
+  const project = cleanKey(projectKey);
+  const rules = draft ? cleanRules(draft) : await loadRules(project);
+  const jql = `project = "${project}" ORDER BY created DESC`;
   const issues: JiraIssue[] = [];
   let token = '';
   do {
@@ -60,5 +65,5 @@ export async function backtestProject(projectKey: unknown) {
   } while (token && issues.length < MAX_ISSUES);
 
   const sample = issues.some((i) => i.fields.labels?.includes(SAMPLE_LABEL));
-  return { ...backtest(issues), truncated: Boolean(token), sample };
+  return { ...backtest(issues, rules), threshold: rules.threshold, truncated: Boolean(token), sample };
 }

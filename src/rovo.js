@@ -24,7 +24,7 @@ export async function reviewRules(payload) {
   const projectKey = payload?.projectKey || payload?.context?.jira?.projectKey;
   if (!projectKey) return { error: 'No project key was given. Ask the user which project they mean.' };
   try {
-    const result = await backtestProject(projectKey);
+    const { curve, ...result } = await backtestProject(projectKey);
     return {
       ...result,
       warning: result.sample

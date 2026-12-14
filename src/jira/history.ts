@@ -1,5 +1,16 @@
 import type { Edge, Incident } from '../engine/risk';
 
+export interface IssueLink {
+  type?: { outward?: string; inward?: string };
+  inwardIssue?: LinkedIssue;
+  outwardIssue?: LinkedIssue;
+}
+
+interface LinkedIssue {
+  key: string;
+  fields?: { issuetype?: { name: string } };
+}
+
 export interface JiraIssue {
   key: string;
   fields: {
@@ -7,7 +18,10 @@ export interface JiraIssue {
     labels?: string[];
     created?: string;
     priority?: { name: string };
-    issuelinks?: { inwardIssue?: { key: string }; outwardIssue?: { key: string } }[];
+    assignee?: { accountId?: string; accountType?: string } | null;
+    summary?: string;
+    issuetype?: { name: string };
+    issuelinks?: IssueLink[];
   };
 }
 
@@ -18,6 +32,31 @@ export const CAUSED_LABEL = 'caused-incident';
 export const SAMPLE_LABEL = 'vouch-sample';
 
 const NOT_AREAS = [INCIDENT_LABEL, CAUSED_LABEL, SAMPLE_LABEL];
+
+/** Jira marks agents and other apps with the account type "app". */
+export const isAgent = (issue: JiraIssue) => issue.fields.assignee?.accountType === 'app';
+
+/** Matches "Incident" and "[System] Incident", but not "Post-incident review". */
+export const isIncidentType = (name = '') => /incident/i.test(name) && !/review/i.test(name);
+
+/** An incident is a ticket of an incident work type, or one labelled "incident". */
+export const isIncident = (issue: JiraIssue) =>
+  (issue.fields.labels?.includes(INCIDENT_LABEL) ?? false) || isIncidentType(issue.fields.issuetype?.name);
+
+/**
+ * A change led to a problem if it is labelled caused-incident, is linked to an incident,
+ * or "causes" a bug.
+ */
+export function isProblem(issue: JiraIssue, incidentKeys: Set<string>): boolean {
+  if (issue.fields.labels?.includes(CAUSED_LABEL)) return true;
+  return (issue.fields.issuelinks ?? []).some((link) => {
+    const other = link.outwardIssue ?? link.inwardIssue;
+    if (!other) return false;
+    if (incidentKeys.has(other.key) || isIncidentType(other.fields?.issuetype?.name)) return true;
+    const causes = link.outwardIssue && /^causes$/i.test(link.type?.outward ?? '');
+    return Boolean(causes) && /bug/i.test(other.fields?.issuetype?.name ?? '');
+  });
+}
 
 export function areasOf(issue: JiraIssue): string[] {
   const components = (issue.fields.components ?? []).map((c) => c.name);
@@ -41,7 +80,7 @@ export function linksFrom(issues: JiraIssue[]): Edge[] {
 
 export function incidentsFrom(issues: JiraIssue[], now = Date.now()): Incident[] {
   return issues
-    .filter((issue) => issue.fields.labels?.includes(INCIDENT_LABEL))
+    .filter(isIncident)
     .flatMap((issue) => {
       const ageDays = Math.max(0, (now - Date.parse(issue.fields.created ?? '')) / 86_400_000) || 0;
       return areasOf(issue).map((nodeId) => ({ nodeId, ageDays }));
