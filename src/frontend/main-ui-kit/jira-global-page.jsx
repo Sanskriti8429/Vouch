@@ -27,6 +27,7 @@ const STATES = {
   waiting: { label: 'Waiting', appearance: 'inprogress' },
   outdated: { label: 'Review again', appearance: 'moved' },
   approved: { label: 'Approved', appearance: 'success' },
+  changes: { label: 'Sent back', appearance: 'removed' },
   'not-needed': { label: 'Not needed', appearance: 'default' },
 };
 
@@ -48,7 +49,7 @@ const Queue = ({ data }) => {
   return (
     <Stack space="space.200">
       <Inline space="space.200">
-        <Count label="Waiting for a person" value={count((r) => r.state === 'waiting' || r.state === 'outdated')} />
+        <Count label="Waiting for a person" value={count((r) => ['waiting', 'outdated', 'changes'].includes(r.state))} />
         <Count label="Approved" value={count((r) => r.state === 'approved')} />
         <Count label="Cleared" value={count((r) => r.level === 'cleared')} />
         <Count label="Assigned to agents" value={count((r) => r.agent)} />
@@ -117,7 +118,8 @@ const Results = ({ data, saved }) => {
       />
       <Text>
         Holding tickets at random would catch about the same share of problems as the share it holds. Each ticket is
-        judged using only earlier history, with its labels, components and assignee as they are today.
+        judged using only earlier history, with its labels, components and assignee as they are today. Trust
+        earned through reviews is not applied here.
         {data.truncated ? ' Only the newest 500 tickets were used.' : ''}
       </Text>
     </Stack>
@@ -180,6 +182,64 @@ const Budget = ({ data, budget, onBudget, onUse, onAddArea }) => {
   );
 };
 
+const ACTIONS = {
+  trust: { button: 'Trust this area', text: 'Clear it without review' },
+  untrust: { button: 'Remove trust', text: 'Send it back to review' },
+  sensitive: { button: 'Mark as sensitive', text: 'Always review it' },
+};
+const who = (agent) => (agent ? 'agent work' : "people's work");
+
+const Learning = ({ data, canEdit, busy, onApply, onRemove, onSample, showSample }) => {
+  const trusted = [
+    ...(data.rules.trusted ?? []).map((t) => ({ ...t, agent: false })),
+    ...(data.rules.agentTrusted ?? []).map((t) => ({ ...t, agent: true })),
+  ];
+  return (
+    <Stack space="space.200">
+      <Text>
+        Vouch counts how often reviewed work is sent back, separately for agents and people. An area earns trust only
+        with enough clean reviews, about 11 in a row at least. You decide whether to apply a suggestion.
+      </Text>
+      {data.sample && (
+        <SectionMessage appearance="information">
+          <Text>This includes made-up sample reviews. They are not evidence about your team.</Text>
+        </SectionMessage>
+      )}
+      <Heading as="h3">Suggestions</Heading>
+      {data.suggestions.length === 0 && <Text>Nothing to suggest yet.</Text>}
+      {data.suggestions.map((s) => (
+        <Inline key={`${s.area}-${s.agent}`} space="space.100" alignBlock="center">
+          <Text>
+            {ACTIONS[s.action].text}: {s.area}, {who(s.agent)}. Sent back {s.sentBack} of {s.reviewed} times.
+          </Text>
+          <Button onClick={() => onApply(s)} isDisabled={busy || !canEdit}>{ACTIONS[s.action].button}</Button>
+        </Inline>
+      ))}
+      {trusted.length > 0 && <Heading as="h3">Trusted areas</Heading>}
+      {trusted.map((t) => (
+        <Inline key={`${t.area}-${t.agent}`} space="space.100" alignBlock="center">
+          <Text>{t.area}, {who(t.agent)}, since {new Date(t.since).toLocaleDateString()}</Text>
+          <Button onClick={() => onRemove(t)} isDisabled={busy || !canEdit}>Remove trust</Button>
+        </Inline>
+      ))}
+      <Heading as="h3">Review record</Heading>
+      <DynamicTable
+        head={{ cells: cells('Area', 'Work by', 'Reviewed', 'Sent back') }}
+        emptyView="No reviews yet. Approve or send back a held ticket to start the record."
+        rows={data.areas.map((a) => ({
+          key: `${a.area}-${a.agent}`,
+          cells: cells(a.area, a.agent ? 'Agents' : 'People', String(a.reviewed), String(a.sentBack)),
+        }))}
+      />
+      {showSample && (
+        <Inline>
+          <Button onClick={onSample} isDisabled={busy || !canEdit}>Add sample reviews</Button>
+        </Inline>
+      )}
+    </Stack>
+  );
+};
+
 const App = () => {
   const [projects, setProjects] = useState(null);
   const [project, setProject] = useState(null);
@@ -190,6 +250,8 @@ const App = () => {
   const [strictness, setStrictness] = useState(STRICTNESS[1]);
   const [results, setResults] = useState(null);
   const [budget, setBudget] = useState(BUDGET_OPTIONS[3]);
+  const [learning, setLearning] = useState(null);
+  const [trust, setTrust] = useState({ trusted: [], agentTrusted: [] });
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState(null);
 
@@ -197,7 +259,11 @@ const App = () => {
     invoke('getProjects').then(setProjects).catch(() => setNotice({ kind: 'error', text: 'Could not load projects.' }));
   }, []);
 
-  const draft = () => ({ sensitive: areas.split(',').map((a) => a.trim()).filter(Boolean), threshold: strictness.value });
+  const draft = () => ({
+    sensitive: areas.split(',').map((a) => a.trim()).filter(Boolean),
+    threshold: strictness.value,
+    ...trust,
+  });
 
   const attempt = async (label, work, failure) => {
     setBusy(label);
@@ -216,12 +282,16 @@ const App = () => {
       setProject(option);
       setQueue(null);
       setResults(null);
+      setLearning(null);
       const projectKey = option.value;
-      const [{ rules, canEdit: editable }, overview, backtest] = await Promise.all([
+      const [{ rules, canEdit: editable }, overview, backtest, learned] = await Promise.all([
         invoke('getRules', { projectKey }),
         invoke('getOverview', { projectKey }),
         invoke('getBacktest', { projectKey }),
+        invoke('getLearning', { projectKey }),
       ]);
+      setLearning(learned);
+      setTrust({ trusted: rules.trusted ?? [], agentTrusted: rules.agentTrusted ?? [] });
       setSaved(rules.threshold);
       setCanEdit(editable);
       setAreas(rules.sensitive.join(', '));
@@ -233,7 +303,57 @@ const App = () => {
   const refresh = () =>
     attempt('Refreshing...', async () => {
       setQueue(await invoke('getOverview', { projectKey: project.value }));
+      setLearning(await invoke('getLearning', { projectKey: project.value }));
     }, 'Could not refresh the queue.');
+
+  // Changes one thing in the saved rules, leaving any untested edits out.
+  const changeRules = (change, message) =>
+    attempt('Saving rules...', async () => {
+      const projectKey = project.value;
+      const { rules } = await invoke('getRules', { projectKey });
+      const result = await invoke('saveRules', { projectKey, rules: change(rules) });
+      if (result.error) {
+        setNotice({ kind: 'error', text: result.error });
+        return;
+      }
+      setAreas(result.rules.sensitive.join(', '));
+      setTrust({ trusted: result.rules.trusted ?? [], agentTrusted: result.rules.agentTrusted ?? [] });
+      const [overview, learned] = await Promise.all([
+        invoke('getOverview', { projectKey }),
+        invoke('getLearning', { projectKey }),
+      ]);
+      setQueue(overview);
+      setLearning(learned);
+      setNotice({ kind: 'success', text: message });
+    }, 'Could not save the rules.');
+
+  const listFor = (agent) => (agent ? 'agentTrusted' : 'trusted');
+  const removeTrust = ({ area, agent }) =>
+    changeRules(
+      (rules) => ({ ...rules, [listFor(agent)]: (rules[listFor(agent)] ?? []).filter((t) => t.area !== area) }),
+      `Removed trust in ${area}.`,
+    );
+  const apply = (suggestion) => {
+    const { action, area, agent } = suggestion;
+    if (action === 'untrust') return removeTrust(suggestion);
+    if (action === 'sensitive') {
+      return changeRules((rules) => ({ ...rules, sensitive: [...rules.sensitive, area] }), `${area} is now always reviewed.`);
+    }
+    return changeRules(
+      (rules) => ({
+        ...rules,
+        [listFor(agent)]: [...(rules[listFor(agent)] ?? []), { area, since: new Date().toISOString() }],
+      }),
+      `${area} is now trusted. One in ten of its tickets is still reviewed, and a new incident suspends the trust.`,
+    );
+  };
+
+  const sampleReviews = () =>
+    attempt('Adding sample reviews...', async () => {
+      const result = await invoke('addSampleReviews', { projectKey: project.value });
+      if (result.error) setNotice({ kind: 'error', text: result.error });
+      else setLearning(result);
+    }, 'Could not add the sample reviews.');
 
   const preview = () =>
     attempt('Replaying past tickets...', async () => {
@@ -298,11 +418,12 @@ const App = () => {
           <Text>{notice.text}</Text>
         </SectionMessage>
       )}
-      {queue && results && (
+      {queue && results && learning && (
         <Tabs id="vouch">
           <TabList>
             <Tab>Review queue</Tab>
             <Tab>Rules and backtest</Tab>
+            <Tab>Learning from reviews</Tab>
           </TabList>
           <TabPanel>
             <Box paddingBlockStart="space.200">
@@ -344,6 +465,19 @@ const App = () => {
                 <Heading as="h3">What they would have caught</Heading>
                 <Results data={results} saved={saved} />
               </Stack>
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlockStart="space.200">
+              <Learning
+                data={learning}
+                canEdit={canEdit}
+                busy={Boolean(busy)}
+                onApply={apply}
+                onRemove={removeTrust}
+                onSample={sampleReviews}
+                showSample={results.sample && !learning.sample}
+              />
             </Box>
           </TabPanel>
         </Tabs>

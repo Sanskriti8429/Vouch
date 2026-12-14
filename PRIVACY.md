@@ -10,11 +10,14 @@ With the permissions of the person using it, Vouch reads Jira projects and work 
 
 ## What Vouch stores
 
-When someone approves a work item, Vouch stores:
+When someone reviews a work item, Vouch stores:
 
-- the approver's Atlassian account ID
-- the date and time of approval
+- the reviewer's Atlassian account ID
+- the date and time of the review
+- whether it was approved or sent back, and the reason typed when sending it back
 - a copy of the work item's title, labels, components and review decision, to detect later changes
+
+For learning from reviews, Vouch also keeps a history of reviews: the work item's ID, its labels and components, whether it was assigned to an agent, the outcome and the time. This history holds no account IDs or typed reasons.
 
 When a project administrator changes a project's review rules, Vouch also stores the chosen sensitive area words and strictness level for that project.
 
@@ -30,7 +33,7 @@ Vouch sends no data to servers outside Atlassian, and does not sell or share dat
 
 ## Retention and deletion
 
-Approval records and rules are kept while the app is installed. After uninstalling, Atlassian's Forge data retention rules apply. To ask for records to be deleted, contact us.
+Review records and rules are kept while the app is installed. After uninstalling, Atlassian's Forge data retention rules apply. To ask for records to be deleted, contact us.
 
 ## Contact
 

@@ -35,7 +35,7 @@ export function assessIssue(issue: JiraIssue & { id?: string }, context: Context
   const agent = isAgent(issue);
   // A ticket is never counted as its own history.
   const incidents = incidentsFrom(context.incidentIssues.filter((i) => i.key !== issue.key));
-  const decision = applyRules({ areas, agent }, context.prior, incidents, context.rules);
+  const decision = applyRules({ areas, agent, key: issue.key }, context.prior, incidents, context.rules);
   return {
     ...decision,
     agent,
@@ -48,7 +48,8 @@ export function assessIssue(issue: JiraIssue & { id?: string }, context: Context
 export async function assessTicket(issueKey: unknown) {
   const key = cleanKey(issueKey);
   const issue = await getJson(route`/rest/api/3/issue/${key}?fields=${FIELDS}`);
-  return assessIssue(issue, await loadContext(issue.fields.project.key));
+  const projectKey: string = issue.fields.project.key;
+  return { ...assessIssue(issue, await loadContext(projectKey)), projectKey };
 }
 
 /** Replays the project with the saved rules, or with draft rules being tried out. */

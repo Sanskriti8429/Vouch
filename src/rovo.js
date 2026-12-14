@@ -6,6 +6,7 @@ const APPROVAL = {
   'not-needed': 'Not needed',
   waiting: 'Waiting for a person to approve',
   approved: 'Approved by a person',
+  changes: 'Sent back by a reviewer for changes',
   outdated: 'Outdated: the ticket changed after approval',
 };
 

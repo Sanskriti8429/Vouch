@@ -1,9 +1,11 @@
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
+import { areaRecords, suggestions } from '../engine/learning';
 import { backtestProject } from '../jira/assess';
 import { cleanKey, getJson } from '../jira/client';
 import { SAMPLE_LABEL } from '../jira/history';
 import { overview } from '../jira/overview';
+import { addSampleReviews, loadReviews } from '../jira/reviews';
 import { canEditRules, loadRules, saveRules } from '../jira/rulesStore';
 import { sampleHistory } from '../jira/sample';
 
@@ -23,6 +25,24 @@ resolver.define('getRules', async ({ payload }) => ({
 }));
 
 resolver.define('saveRules', ({ payload }) => saveRules(payload.projectKey, payload.rules));
+
+async function learning(projectKey) {
+  const [records, rules] = await Promise.all([loadReviews(projectKey), loadRules(projectKey)]);
+  return {
+    areas: areaRecords(records),
+    suggestions: suggestions(records, rules),
+    rules,
+    sample: records.some((r) => r.sample),
+  };
+}
+
+resolver.define('getLearning', ({ payload }) => learning(payload.projectKey));
+
+resolver.define('addSampleReviews', async ({ payload }) => {
+  if (!(await canEditRules(payload.projectKey))) return { error: 'Only a project administrator can add sample reviews.' };
+  await addSampleReviews(payload.projectKey);
+  return learning(payload.projectKey);
+});
 
 resolver.define('getBacktest', ({ payload }) => backtestProject(payload.projectKey, payload.rules));
 

@@ -25,7 +25,7 @@ vi.mock('@forge/api', () => ({
   },
 }));
 
-const { approveTicket, ticketStatus } = await import('../src/jira/approvals');
+const { reviewTicket, ticketStatus } = await import('../src/jira/approvals');
 
 beforeEach(() => {
   state.store.clear();
@@ -52,19 +52,25 @@ describe('approval rules', () => {
 describe('approving a ticket', () => {
   it('records who approved', async () => {
     expect((await ticketStatus('T-2')).state).toBe('waiting');
-    await approveTicket('T-2', 'reviewer');
+    await reviewTicket('T-2', 'reviewer', 'approved');
     expect(await ticketStatus('T-2')).toMatchObject({ state: 'approved', approvedBy: 'reviewer' });
   });
 
   it('expires when the ticket changes', async () => {
-    await approveTicket('T-2', 'reviewer');
+    await reviewTicket('T-2', 'reviewer', 'approved');
     state.ticket.fields.summary = 'Change something else';
     expect((await ticketStatus('T-2')).state).toBe('outdated');
   });
 
+  it('needs a reason to send work back, and remembers it', async () => {
+    expect(await reviewTicket('T-2', 'reviewer', 'changes', '  ')).toHaveProperty('error');
+    await reviewTicket('T-2', 'reviewer', 'changes', 'Add a test');
+    expect(await ticketStatus('T-2')).toMatchObject({ state: 'changes', note: 'Add a test' });
+  });
+
   it('does not save a refused approval', async () => {
     state.ticket.fields.assignee = { accountId: 'worker' };
-    expect(await approveTicket('T-2', 'worker')).toHaveProperty('error');
+    expect(await reviewTicket('T-2', 'worker', 'approved')).toHaveProperty('error');
     expect(state.store.size).toBe(0);
   });
 });

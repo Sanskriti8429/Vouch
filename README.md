@@ -7,7 +7,8 @@ Vouch is an Atlassian Forge app for software teams that hand more work to AI age
 ## Features
 
 - **Decision on every ticket.** An issue panel shows **Cleared**, **Needs review** or **Humans only**, with plain-language reasons.
-- **Recorded approval.** A person approves a held ticket. Vouch stores who and when. The assignee cannot approve their own ticket, and the approval expires if the title, components, labels or decision change.
+- **Recorded review.** A person approves a held ticket or sends it back with a reason. The assignee cannot review their own ticket, and the review expires if the title, components, labels or decision change.
+- **Learning from reviews.** Vouch counts how often work is sent back in each area, separately for agents and people. With enough evidence it suggests trusting an area or always reviewing it, and a project administrator decides.
 - **Review queue.** One page lists a project's open tickets with their decisions and review status, waiting ones first.
 - **Team rules.** A project administrator chooses the sensitive areas and how strict to be, tests them on past tickets, then applies them.
 - **Review budget.** Say how much of the work a person can review. Vouch suggests a level, chosen on older tickets and checked on newer ones, charts problems caught against work reviewed, and points out areas that keep causing problems.
@@ -31,6 +32,14 @@ A ticket's *areas* are its components and labels.
 
 By default the sensitive areas are login, authentication, authorization, payments, billing and security, and the level is balanced.
 
+## Earned trust
+
+An area is suggested for trust only when the upper end of a 90% Wilson interval on its send-back rate is at most 20%, which takes at least 11 clean reviews. It is suggested as sensitive when at least 3 tickets were sent back and the lower end is at least 15%.
+
+A ticket whose areas are all trusted is cleared, with three safeguards: sensitive areas are never cleared this way, one ticket in ten is still held as a spot check, and a newer incident in the area suspends the trust. Trust earned on people's work does not extend to agents.
+
+## How risk is estimated
+
 Risk for an area comes from past incidents, weighting recent ones more. Vouch also tries a graph method (Personalised PageRank over areas that appear together) and uses it only if it predicted later incidents clearly better than a simple count.
 
 ## Where the history comes from
@@ -46,15 +55,17 @@ Vouch needs no setup if your project already records incidents.
 - Vouch advises and records. It does not stop a ticket being closed.
 - Agent detection relies on Jira marking the assignee as an app account. It has not been tested with a real agent.
 - The review queue shows the newest 100 open tickets.
-- It does not yet learn from review outcomes.
-- Editing only the description does not expire an approval.
+- A review records what a person decided. It does not show whether that decision was right.
+- Cleared tickets are not reviewed, apart from spot checks, so the review record says little about them.
+- The backtest does not apply earned trust.
+- Editing only the description does not expire a review.
 - Decisions use the newest 100 tickets and 100 incidents. The backtest reads the newest 500.
 - The backtest uses each ticket's labels, components and assignee as they are today.
 - The risk estimate is a rule of thumb, not a measured probability.
 
 ## Simulation
 
-`npm run simulate` compares review strategies on generated data, and `npm run graph-test` compares the graph with a simple count. These explore ideas beyond what the app does today, including review budgets and random audits. The results depend on the assumptions in the code and are not evidence of real-world performance.
+`npm run simulate` compares review strategies on generated data, and `npm run graph-test` compares the graph with a simple count. These explore ideas beyond what the app does today, including random audits. The results depend on the assumptions in the code and are not evidence of real-world performance.
 
 ## Built with
 

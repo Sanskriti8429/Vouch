@@ -55,7 +55,7 @@ export function backtest(issues: JiraIssue[], rules: Rules = DEFAULT_RULES): Bac
     replayed.push({
       problem,
       held: LEVELS.map(
-        (threshold) => applyRules(ticket, prior, incidents, { ...rules, threshold }).level !== 'cleared',
+        (threshold) => applyRules(ticket, prior, incidents, { sensitive: rules.sensitive, threshold }).level !== 'cleared',
       ),
     });
 

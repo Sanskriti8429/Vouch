@@ -13,7 +13,7 @@ export interface Row {
   reason: string;
 }
 
-const NEEDS_ACTION: Record<ApprovalState, number> = { outdated: 0, waiting: 0, approved: 1, 'not-needed': 2 };
+const NEEDS_ACTION: Record<ApprovalState, number> = { outdated: 0, waiting: 0, changes: 0, approved: 1, 'not-needed': 2 };
 const SEVERITY = { humans: 0, review: 1, cleared: 2 };
 
 /** Open tickets, with the ones waiting for a person first. */

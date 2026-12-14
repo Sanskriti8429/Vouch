@@ -7,11 +7,31 @@ export interface Ticket {
   areas: string[];
   /** True when the assignee is an AI agent or app. */
   agent?: boolean;
+  /** Used to pick which trusted tickets get a spot check. */
+  key?: string;
 }
 
 export interface Decision {
   level: 'cleared' | 'review' | 'humans';
   reasons: string[];
+}
+
+/** A steady one in ten of tickets, so the same ticket always gets the same answer. */
+export function isSpotCheck(key = ''): boolean {
+  let hash = 2166136261;
+  for (const char of key) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return key !== '' && (hash >>> 0) % 10 === 0;
+}
+
+/** True when every area has earned trust and none has had an incident since. */
+function isTrusted(areas: string[], ticket: Ticket, incidents: Incident[], rules: Rules): boolean {
+  const trust = (ticket.agent ? rules.agentTrusted : rules.trusted) ?? [];
+  return areas.every((area) => {
+    const entry = trust.find((t) => t.area === area);
+    if (!entry) return false;
+    const trustAgeDays = (Date.now() - Date.parse(entry.since)) / 86_400_000;
+    return !incidents.some((i) => i.nodeId === area && i.ageDays < trustAgeDays);
+  });
 }
 
 /** Decides how much human attention a ticket needs, and says why. */
@@ -52,6 +72,14 @@ export function applyRules(
 
   const sensitiveWithHistory = sensitive.some((a) => incidents.some((i) => i.nodeId === a));
   if (sensitiveWithHistory) return { level: 'humans', reasons };
+  if (sensitive.length === 0 && isTrusted(areas, ticket, incidents, rules)) {
+    if (isSpotCheck(ticket.key)) {
+      reasons.push('Spot check: one in ten tickets in trusted areas is still reviewed.');
+      return { level: 'review', reasons };
+    }
+    reasons.push(`Earned trust through reviews${ticket.agent ? ' of agent work' : ''}: ${areas.join(', ')}.`);
+    return { level: 'cleared', reasons };
+  }
   if (sensitive.length > 0 || highest >= threshold) return { level: 'review', reasons };
 
   reasons.push(

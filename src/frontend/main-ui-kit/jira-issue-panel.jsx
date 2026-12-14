@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Button, Inline, List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Text, User,
+  Button, Inline, List, ListItem, Lozenge, SectionMessage, Spinner, Stack, Text, Textfield, User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -15,20 +15,21 @@ const App = () => {
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     invoke('getDecision').then(setTicket).catch(() => setFailed(true));
   }, []);
 
-  const approve = async () => {
+  const review = async (outcome) => {
     setSaving(true);
     setMessage('');
     try {
-      const result = await invoke('approve');
+      const result = await invoke('review', { outcome, note });
       if (result.error) setMessage(result.error);
       else setTicket(result.status);
     } catch {
-      setMessage('The approval could not be saved.');
+      setMessage('The review could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -64,15 +65,34 @@ const App = () => {
           </Inline>
         </SectionMessage>
       )}
-      {ticket.state === 'outdated' && (
-        <SectionMessage appearance="warning">
-          <Text>This ticket changed after it was approved. It needs another review.</Text>
+      {ticket.state === 'changes' && (
+        <SectionMessage appearance="warning" title="Sent back for changes">
+          <Stack space="space.100">
+            <Text>{ticket.note}</Text>
+            <Inline space="space.100" alignBlock="center">
+              <Text>By</Text>
+              <User accountId={ticket.approvedBy} />
+            </Inline>
+          </Stack>
         </SectionMessage>
       )}
-      {(ticket.state === 'waiting' || ticket.state === 'outdated') && (
-        <Button appearance="primary" onClick={approve} isDisabled={saving}>
-          Approve after review
-        </Button>
+      {ticket.state === 'outdated' && (
+        <SectionMessage appearance="warning">
+          <Text>This ticket changed after it was reviewed. It needs another review.</Text>
+        </SectionMessage>
+      )}
+      {['waiting', 'outdated', 'changes'].includes(ticket.state) && (
+        <Stack space="space.100">
+          <Textfield value={note} onChange={(e) => setNote(e.target.value)} placeholder="What needs to change?" />
+          <Inline space="space.100">
+            <Button appearance="primary" onClick={() => review('approved')} isDisabled={saving}>
+              Approve after review
+            </Button>
+            <Button onClick={() => review('changes')} isDisabled={saving}>
+              Send back
+            </Button>
+          </Inline>
+        </Stack>
       )}
       {message && (
         <SectionMessage appearance="error">
