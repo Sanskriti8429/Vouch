@@ -5,6 +5,7 @@ import { backtestProject } from '../jira/assess';
 import { cleanKey, getJson } from '../jira/client';
 import { SAMPLE_LABEL } from '../jira/history';
 import { overview } from '../jira/overview';
+import { riskMap } from '../jira/riskmap';
 import { addSampleReviews, loadReviews } from '../jira/reviews';
 import { canEditRules, loadRules, saveRules } from '../jira/rulesStore';
 import { sampleHistory } from '../jira/sample';
@@ -43,6 +44,9 @@ resolver.define('addSampleReviews', async ({ payload }) => {
   await addSampleReviews(payload.projectKey);
   return learning(payload.projectKey);
 });
+
+// The project comes from Forge, not from the page.
+resolver.define('getMap', ({ context }) => riskMap(context.extension.project.key));
 
 resolver.define('getBacktest', ({ payload }) => backtestProject(payload.projectKey, payload.rules));
 

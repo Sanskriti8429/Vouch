@@ -11,6 +11,7 @@ Vouch is an Atlassian Forge app for software teams that hand more work to AI age
 - **Recorded review.** A person approves a held ticket or sends it back with a reason. The assignee cannot review their own ticket, and the review expires if the title, components, labels or decision change.
 - **Learning from reviews.** Vouch counts how often work is sent back in each area, separately for agents and people. With enough evidence it suggests trusting an area or always reviewing it, and a project administrator decides.
 - **Block closing.** An administrator can add the workflow rule **Vouch: review required** to a transition, such as the one into Done. A held ticket cannot take it until a person approves.
+- **Risk map.** A project page draws each area as a circle: colour for risk, size for how much work it has, rings for sensitive and trusted areas, and a count of tickets waiting. Areas on the same ticket are joined. Select one to see its waiting tickets and incidents.
 - **Review queue.** One page lists a project's open tickets with their decisions and review status, waiting ones first.
 - **Team rules.** A project administrator chooses the sensitive areas and how strict to be, tests them on past tickets, then applies them.
 - **Review budget.** Say how much of the work a person can review. Vouch suggests a level, chosen on older tickets and checked on newer ones, charts problems caught against work reviewed, and points out areas that keep causing problems.
@@ -82,6 +83,7 @@ Requires Node.js 22 or 24 and the Forge CLI. To run your own copy, `forge regist
 ```bash
 npm install
 npm test
+npm run build:map   # only after changing the risk map
 forge register
 forge deploy
 forge install

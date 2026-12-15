@@ -14,6 +14,13 @@ modules:
       render: native
       title: Vouch
       icon: resource:icons;vouch.svg
+  jira:projectPage:
+    - key: vouch-map
+      title: Vouch risk map
+      icon: resource:icons;vouch.svg
+      resource: risk-map
+      resolver:
+        function: resolver
   rovo:agent:
     - key: vouch-agent
       name: Vouch
@@ -100,6 +107,8 @@ modules:
     - key: resolver-2
       handler: jira-issue-panel.handler
 resources:
+  - key: risk-map
+    path: static/riskmap
   - key: icons
     path: static/icons
   - key: main-ui-kit

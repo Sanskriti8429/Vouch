@@ -6,10 +6,12 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "simulate": "tsx scripts/run-simulation.ts",
-    "graph-test": "tsx scripts/graph-test.ts"
+    "graph-test": "tsx scripts/graph-test.ts",
+    "build:map": "esbuild src/map/main.js --bundle --minify --outfile=static/riskmap/app.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"

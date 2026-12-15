@@ -11,6 +11,7 @@ export interface Row {
   state: ApprovalState;
   agent: boolean;
   reason: string;
+  areas: string[];
 }
 
 const NEEDS_ACTION: Record<ApprovalState, number> = { outdated: 0, waiting: 0, changes: 0, approved: 1, 'not-needed': 2 };
@@ -37,6 +38,7 @@ export async function overview(projectKey: unknown) {
         state: approvalState(ticket.reviewed, approval),
         agent: ticket.agent,
         reason: ticket.reasons[0] ?? '',
+        areas: ticket.reviewed.areas,
       };
     }),
   );
