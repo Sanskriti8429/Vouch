@@ -15,15 +15,19 @@ export async function ticketStatus(issueKey: unknown, options: { brief?: boolean
   const ticket = await assessTicket(issueKey);
   let brief;
   if (options.brief) {
-    // A missing review history must not stop the decision being shown.
-    const reviews = await loadReviews(ticket.projectKey).catch(() => []);
-    const votes = await loadVotes(ticket.projectKey).catch(() => new Map());
-    const { incidentIssues, causeIssues, recentIssues } = ticket.history;
-    const trouble = troubleFrom(incidentIssues, causeIssues, recentIssues, reviews);
-    brief = {
-      ...buildBrief(ticket.reviewed.areas, ticket.key, ticket.incidentTickets, ticket.causeTickets, reviews),
-      similar: findSimilar({ key: ticket.key, text: ticket.text, areas: ticket.reviewed.areas }, trouble, votes),
-    };
+    try {
+      const reviews = await loadReviews(ticket.projectKey).catch(() => []);
+      const votes = await loadVotes(ticket.projectKey).catch(() => new Map());
+      const { incidentIssues, causeIssues, recentIssues } = ticket.history;
+      const trouble = troubleFrom(incidentIssues, causeIssues, recentIssues, reviews);
+      brief = {
+        ...buildBrief(ticket.reviewed.areas, ticket.key, ticket.incidentTickets, ticket.causeTickets, reviews),
+        similar: findSimilar({ key: ticket.key, text: ticket.text, areas: ticket.reviewed.areas }, trouble, votes),
+      };
+    } catch (error) {
+      // The warnings are extra. The decision must still show.
+      console.error('Vouch could not build the brief', error);
+    }
   }
   const approval = await kvs.get<Approval>(storageKey(ticket.issueId));
   return {

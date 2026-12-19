@@ -61,12 +61,15 @@ function createIssue(fields) {
 // Creates a few tickets per call, one at a time so their order is kept and no call runs too long.
 resolver.define('addSample', async ({ payload }) => {
   const key = cleanKey(payload.projectKey);
-  const offset = Number(payload.offset) || 0;
+  const all = sampleHistory();
+  let offset = Number(payload.offset) || 0;
 
   if (offset === 0) {
+    // Tickets are created in order, so after a failure the loading carries on from where it stopped.
     const jql = `project = "${key}" AND labels = ${SAMPLE_LABEL}`;
-    const found = await getJson(route`/rest/api/3/search/jql?jql=${jql}&maxResults=1`);
-    if (found.issues?.length) return { error: 'This project already has sample tickets.' };
+    const found = await getJson(route`/rest/api/3/search/jql?jql=${jql}&fields=key&maxResults=100`);
+    offset = found.issues?.length ?? 0;
+    if (offset >= all.length) return { error: 'This project already has sample tickets.' };
   }
 
   const meta = await getJson(route`/rest/api/3/issue/createmeta/${key}/issuetypes`);
@@ -74,7 +77,6 @@ resolver.define('addSample', async ({ payload }) => {
   const type = types.find((t) => t.name === 'Task') ?? types[0];
   if (!type) return { error: 'No ticket type is available in this project.' };
 
-  const all = sampleHistory();
   for (const ticket of all.slice(offset, offset + BATCH)) {
     const fields = {
       project: { key },
@@ -91,7 +93,9 @@ resolver.define('addSample', async ({ payload }) => {
     // Some projects do not allow priority to be set.
     if (response.status === 400) response = await createIssue({ ...fields, description });
     if (response.status === 400) response = await createIssue(fields);
-    if (!response.ok) return { error: `Jira refused to create a ticket (status ${response.status}).` };
+    if (!response.ok) {
+      return { error: `Jira refused to create a ticket (status ${response.status}). Try again to carry on from here.` };
+    }
   }
   return { done: Math.min(offset + BATCH, all.length), total: all.length };
 });

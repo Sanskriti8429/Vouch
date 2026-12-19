@@ -28,7 +28,8 @@ export async function search(jql: string, token = ''): Promise<{ issues?: JiraIs
 
 /** A query for a project's incidents. Naming a work type the project lacks would make Jira reject it. */
 export async function incidentJql(project: string): Promise<string> {
-  const data = await getJson(route`/rest/api/3/project/${project}`);
+  // If the work types cannot be read, the incident label still works.
+  const data = await getJson(route`/rest/api/3/project/${project}`).catch(() => ({}));
   const names = ((data.issueTypes ?? []) as { id: string; name: string }[])
     .filter((t) => isIncidentType(t.name))
     .map((t) => t.id);

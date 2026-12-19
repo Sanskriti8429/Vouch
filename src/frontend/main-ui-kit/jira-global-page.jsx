@@ -299,12 +299,25 @@ const App = () => {
       setResults(null);
       setLearning(null);
       const projectKey = option.value;
-      const [{ rules, canEdit: editable }, overview, backtest, learned] = await Promise.all([
+      const [rulesResult, overviewResult, backtestResult, learnedResult] = await Promise.allSettled([
         invoke('getRules', { projectKey }),
         invoke('getOverview', { projectKey }),
         invoke('getBacktest', { projectKey }),
         invoke('getLearning', { projectKey }),
       ]);
+      // The queue and rules are essential. The backtest and learning tabs can fail without hiding them.
+      if (rulesResult.status !== 'fulfilled' || overviewResult.status !== 'fulfilled') throw new Error('load');
+      const { rules, canEdit: editable } = rulesResult.value;
+      const overview = overviewResult.value;
+      const backtest =
+        backtestResult.status === 'fulfilled'
+          ? backtestResult.value
+          : { tickets: 0, problems: 0, policies: [], curve: [], budgets: [], suggestedAreas: [], threshold: rules.threshold };
+      const learned =
+        learnedResult.status === 'fulfilled' ? learnedResult.value : { areas: [], suggestions: [], rules, sample: false };
+      if (backtestResult.status !== 'fulfilled' || learnedResult.status !== 'fulfilled') {
+        setNotice({ kind: 'warning', text: 'Part of this project could not be read, so some figures are missing. Try refreshing.' });
+      }
       setLearning(learned);
       setTrust({ trusted: rules.trusted ?? [], agentTrusted: rules.agentTrusted ?? [] });
       setSaved(rules.threshold);
