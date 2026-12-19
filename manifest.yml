@@ -16,7 +16,7 @@ modules:
       icon: resource:icons;vouch.svg
   jira:projectPage:
     - key: vouch-map
-      title: Vouch risk map
+      title: Vouch dashboard
       icon: resource:icons;vouch.svg
       resource: risk-map
       resolver:

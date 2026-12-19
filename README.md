@@ -12,15 +12,15 @@ Vouch is an Atlassian Forge app for software teams that hand more work to AI age
 - **Recorded review.** A person approves a held ticket or sends it back with a reason. The assignee cannot review their own ticket, and the review expires if the title, components, labels or decision change.
 - **Learning from reviews.** Vouch counts how often work is sent back in each area, separately for agents and people. With enough evidence it suggests trusting an area or always reviewing it, and a project administrator decides.
 - **Block closing.** An administrator can add the workflow rule **Vouch: review required** to a transition, such as the one into Done. A held ticket cannot take it until a person approves.
-- **Risk map.** A project page draws each area as a circle: colour for risk, size for how much work it has, rings for sensitive and trusted areas, and a count of tickets waiting. Areas on the same ticket are joined. Select one to see its waiting tickets and incidents.
+- **Dashboard and risk map.** A project page shows what is waiting for a person, where open work stands, and a map that draws each area as a circle: colour for risk, size for how much work it has, rings for sensitive and trusted areas, and a count of tickets waiting. Areas on the same ticket are joined. Select one to see its waiting tickets and incidents.
 - **Review queue.** One page lists a project's open tickets with their decisions and review status, waiting ones first.
 - **Team rules.** A project administrator chooses the sensitive areas and how strict to be, tests them on past tickets, then applies them.
 - **Review budget.** Say how much of the work a person can review. Vouch suggests a level, chosen on older tickets and checked on newer ones, charts problems caught against work reviewed, and points out areas that keep causing problems.
 - **Stricter for agents.** A ticket assigned to an agent or app account is judged at the strict level.
 - **Backtest.** Replays past tickets and compares how many each strictness level would have held, and how many problem tickets it would have caught.
 - **Sample data.** One click creates made-up history in a test project.
-- **Rovo agent.** Ask why a ticket was held, or what the rules would have caught.
-- **MCP tools.** The same two actions are declared through `rovo:mcp`. They have not yet been tested with an external client.
+- **Rovo agent.** Ask why a ticket was held, what to watch out for before working on one, or what the rules would have caught.
+- **MCP tools.** The same three actions are declared through `rovo:mcp`. They have not yet been tested with an external client.
 
 ## How a decision is made
 
@@ -60,13 +60,12 @@ Vouch needs no setup if your project already records incidents.
 - Agent detection relies on Jira marking the assignee as an app account. It has not been tested with a real agent.
 - The review queue shows the newest 100 open tickets.
 - Matching compares words, not meaning: it misses problems described differently and can match on coincidence. English only.
-- It compares against the newest 100 tickets and 100 incidents, and does not read code.
+- Decisions and warnings use the newest 100 tickets and 100 incidents, and Vouch does not read code. The backtest reads the newest 500 tickets.
 - An agent gets the brief only if it asks for it.
 - A review records what a person decided. It does not show whether that decision was right.
 - Cleared tickets are not reviewed, apart from spot checks, so the review record says little about them.
 - The backtest does not apply earned trust.
 - Editing only the description does not expire a review.
-- Decisions use the newest 100 tickets and 100 incidents. The backtest reads the newest 500.
 - The backtest uses each ticket's labels, components and assignee as they are today.
 - The risk estimate is a rule of thumb, not a measured probability.
 
