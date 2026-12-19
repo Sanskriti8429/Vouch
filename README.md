@@ -7,6 +7,7 @@ Vouch is an Atlassian Forge app for software teams that hand more work to AI age
 ## Features
 
 - **Decision on every ticket.** An issue panel shows **Cleared**, **Needs review** or **Humans only**, with plain-language reasons.
+- **What went wrong last time.** On any ticket, Vouch finds past incidents, problem changes and sent-back work with similar wording (TF-IDF), shows the shared words, and ranks better as people mark warnings useful or not. No labels or setup needed.
 - **Review brief.** The ticket panel shows what to check: past incidents in the same areas, changes that caused problems, and why earlier work there was sent back. Agents can ask for the same brief through Rovo or MCP before they start.
 - **Recorded review.** A person approves a held ticket or sends it back with a reason. The assignee cannot review their own ticket, and the review expires if the title, components, labels or decision change.
 - **Learning from reviews.** Vouch counts how often work is sent back in each area, separately for agents and people. With enough evidence it suggests trusting an area or always reviewing it, and a project administrator decides.
@@ -58,7 +59,8 @@ Vouch needs no setup if your project already records incidents.
 - Vouch blocks a ticket only on transitions where its workflow rule has been added. If it cannot check a ticket, it blocks, and an administrator can remove the rule.
 - Agent detection relies on Jira marking the assignee as an app account. It has not been tested with a real agent.
 - The review queue shows the newest 100 open tickets.
-- The brief matches on components and labels only. It does not read descriptions or code.
+- Matching compares words, not meaning: it misses problems described differently and can match on coincidence. English only.
+- It compares against the newest 100 tickets and 100 incidents, and does not read code.
 - An agent gets the brief only if it asks for it.
 - A review records what a person decided. It does not show whether that decision was right.
 - Cleared tickets are not reviewed, apart from spot checks, so the review record says little about them.

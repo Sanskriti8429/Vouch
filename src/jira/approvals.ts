@@ -1,9 +1,11 @@
 import { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { buildBrief } from '../engine/brief';
+import { findSimilar } from '../engine/similar';
 import { approvalState, fingerprint, refusal, type Approval } from '../engine/approval';
 import { assessTicket } from './assess';
 import { loadReviews, recordReview } from './reviews';
+import { loadVotes, recordVote, troubleFrom } from './trouble';
 import { cleanKey, getJson } from './client';
 
 const storageKey = (issueId: string) => `approval-${issueId}`;
@@ -15,7 +17,13 @@ export async function ticketStatus(issueKey: unknown, options: { brief?: boolean
   if (options.brief) {
     // A missing review history must not stop the decision being shown.
     const reviews = await loadReviews(ticket.projectKey).catch(() => []);
-    brief = buildBrief(ticket.reviewed.areas, ticket.key, ticket.incidentTickets, ticket.causeTickets, reviews);
+    const votes = await loadVotes(ticket.projectKey).catch(() => new Map());
+    const { incidentIssues, causeIssues, recentIssues } = ticket.history;
+    const trouble = troubleFrom(incidentIssues, causeIssues, recentIssues, reviews);
+    brief = {
+      ...buildBrief(ticket.reviewed.areas, ticket.key, ticket.incidentTickets, ticket.causeTickets, reviews),
+      similar: findSimilar({ key: ticket.key, text: ticket.text, areas: ticket.reviewed.areas }, trouble, votes),
+    };
   }
   const approval = await kvs.get<Approval>(storageKey(ticket.issueId));
   return {
@@ -59,4 +67,11 @@ export async function reviewTicket(issueKey: unknown, userId: string, outcome: u
     ...(sentBack ? { note: why } : {}),
   });
   return { status: await ticketStatus(key, { brief: true }) };
+}
+
+/** Remembers whether a warning helped, so later matches are ranked better. */
+export async function rateWarning(issueKey: unknown, pastKey: unknown, useful: unknown) {
+  const ticket = await assessTicket(issueKey);
+  await recordVote(ticket.projectKey, ticket.issueId, pastKey, useful);
+  return { saved: true };
 }

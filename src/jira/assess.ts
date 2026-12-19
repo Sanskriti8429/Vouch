@@ -5,7 +5,7 @@ import { choosePrior, type PriorChoice } from '../engine/choosePrior';
 import { applyRules } from '../engine/decide';
 import { cleanRules, type Rules } from '../engine/rules';
 import { FIELDS, cleanKey, getJson, incidentJql, search } from './client';
-import { SAMPLE_LABEL, areasOf, incidentsFrom, isAgent, isProblem, linksFrom, type JiraIssue } from './history';
+import { SAMPLE_LABEL, areasOf, incidentsFrom, isAgent, isProblem, linksFrom, textOf, type JiraIssue } from './history';
 import { loadRules } from './rulesStore';
 
 export { cleanKey, getJson };
@@ -18,6 +18,7 @@ export interface Context {
   prior: PriorChoice;
   /** Recent changes that led to a problem. */
   causeIssues: JiraIssue[];
+  recentIssues: JiraIssue[];
 }
 
 export const pastTicket = (issue: JiraIssue): PastTicket => ({
@@ -39,7 +40,7 @@ export async function loadContext(projectKey: string): Promise<Context> {
   const prior = choosePrior(linksFrom(recent.issues ?? []), incidentsFrom(incidentIssues));
   const incidentKeys = new Set(incidentIssues.map((i) => i.key));
   const causeIssues = (recent.issues ?? []).filter((i) => !incidentKeys.has(i.key) && isProblem(i, incidentKeys));
-  return { rules, incidentIssues, prior, causeIssues };
+  return { rules, incidentIssues, prior, causeIssues, recentIssues: recent.issues ?? [] };
 }
 
 export function assessIssue(issue: JiraIssue & { id?: string }, context: Context) {
@@ -66,6 +67,8 @@ export async function assessTicket(issueKey: unknown) {
     ...assessIssue(issue, context),
     projectKey,
     key,
+    text: textOf(issue),
+    history: context,
     incidentTickets: context.incidentIssues.map(pastTicket),
     causeTickets: context.causeIssues.map(pastTicket),
   };

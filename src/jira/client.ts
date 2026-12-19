@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import api, { route } from '@forge/api';
 import { isIncidentType, type JiraIssue } from './history';
 
-export const FIELDS = 'components,labels,created,priority,issuelinks,project,summary,assignee,issuetype';
+export const FIELDS = 'components,labels,created,priority,issuelinks,project,summary,assignee,issuetype,description';
 
 export const cleanKey = (key: unknown) => String(key ?? '').replace(/[^A-Za-z0-9_-]/g, '');
 

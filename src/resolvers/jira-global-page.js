@@ -82,8 +82,14 @@ resolver.define('addSample', async ({ payload }) => {
       summary: ticket.summary,
       labels: ticket.labels,
     };
-    let response = await createIssue({ ...fields, priority: { name: ticket.priority } });
+    const description = {
+      type: 'doc',
+      version: 1,
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: ticket.description }] }],
+    };
+    let response = await createIssue({ ...fields, description, priority: { name: ticket.priority } });
     // Some projects do not allow priority to be set.
+    if (response.status === 400) response = await createIssue({ ...fields, description });
     if (response.status === 400) response = await createIssue(fields);
     if (!response.ok) return { error: `Jira refused to create a ticket (status ${response.status}).` };
   }

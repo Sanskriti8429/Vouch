@@ -12,6 +12,7 @@ interface LinkedIssue {
 }
 
 export interface JiraIssue {
+  id?: string;
   key: string;
   fields: {
     components?: { name: string }[];
@@ -20,6 +21,8 @@ export interface JiraIssue {
     priority?: { name: string };
     assignee?: { accountId?: string; accountType?: string } | null;
     summary?: string;
+    /** Atlassian's document format. */
+    description?: unknown;
     issuetype?: { name: string };
     issuelinks?: IssueLink[];
   };
@@ -57,6 +60,15 @@ export function isProblem(issue: JiraIssue, incidentKeys: Set<string>): boolean 
     return Boolean(causes) && /bug/i.test(other.fields?.issuetype?.name ?? '');
   });
 }
+
+function plain(node: unknown): string {
+  const { text, content } = (node ?? {}) as { text?: string; content?: unknown[] };
+  return [text ?? '', ...(content ?? []).map(plain)].join(' ');
+}
+
+/** The title and description as ordinary text. */
+export const textOf = (issue: JiraIssue) =>
+  `${issue.fields.summary ?? ''} ${plain(issue.fields.description)}`.slice(0, 4000).trim();
 
 export function areasOf(issue: JiraIssue): string[] {
   const components = (issue.fields.components ?? []).map((c) => c.name);

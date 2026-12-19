@@ -30,8 +30,51 @@ const Tickets = ({ title, tickets }) =>
     </Stack>
   );
 
+const Warnings = ({ matches }) => {
+  const [rated, setRated] = useState({});
+  if (!matches || matches.length === 0) return null;
+  const rate = async (pastKey, useful) => {
+    setRated((r) => ({ ...r, [pastKey]: 'Saving...' }));
+    try {
+      await invoke('rate', { pastKey, useful });
+      setRated((r) => ({ ...r, [pastKey]: useful ? 'Marked useful' : 'Marked not relevant' }));
+    } catch {
+      setRated((r) => ({ ...r, [pastKey]: 'Could not save that.' }));
+    }
+  };
+  return (
+    <SectionMessage appearance="warning" title="Before you start: something like this went wrong">
+      <Stack space="space.150">
+        {matches.map((m) => (
+          <Stack key={m.key} space="space.050">
+            <Text>
+              <Link href={`/browse/${m.key}`} openNewTab>{m.key}</Link> {m.summary}
+            </Text>
+            {m.lessons.map((lesson) => (
+              <Text key={lesson}>{lesson}</Text>
+            ))}
+            <Text>Matched on: {m.words.join(', ')}</Text>
+            {rated[m.key] ? (
+              <Text>{rated[m.key]}</Text>
+            ) : (
+              <Inline space="space.100">
+                <Button appearance="subtle" onClick={() => rate(m.key, true)}>Useful</Button>
+                <Button appearance="subtle" onClick={() => rate(m.key, false)}>Not relevant</Button>
+              </Inline>
+            )}
+          </Stack>
+        ))}
+      </Stack>
+    </SectionMessage>
+  );
+};
+
 const Brief = ({ brief, open }) => {
-  if (!brief || brief.incidents.length + brief.causes.length + brief.sentBack.length === 0) return null;
+  const matched = brief?.similar?.length > 0;
+  // With close matches shown above, the longer lists for the whole area would only repeat them.
+  const incidents = matched ? [] : (brief?.incidents ?? []);
+  const causes = matched ? [] : (brief?.causes ?? []);
+  if (!brief || incidents.length + causes.length + brief.sentBack.length === 0) return null;
   return (
     <Stack space="space.100">
       <Heading as="h4">{open ? 'Check before approving' : 'Past problems in these areas'}</Heading>
@@ -43,8 +86,8 @@ const Brief = ({ brief, open }) => {
           ))}
         </Stack>
       )}
-      <Tickets title="Incidents:" tickets={brief.incidents} />
-      <Tickets title="Changes that caused problems:" tickets={brief.causes} />
+      <Tickets title="Incidents:" tickets={incidents} />
+      <Tickets title="Changes that caused problems:" tickets={causes} />
     </Stack>
   );
 };
@@ -86,6 +129,7 @@ const App = () => {
   const level = LEVELS[ticket.level];
   return (
     <Stack space="space.150">
+      <Warnings matches={ticket.brief?.similar} />
       <Lozenge appearance={level.appearance}>{level.label}</Lozenge>
       <Text>{NEXT[ticket.state]}</Text>
       <List type="unordered">

@@ -30,6 +30,7 @@ export async function workBrief(payload) {
       issueKey,
       decision: LEVELS[level],
       approval: APPROVAL[state],
+      similarPastProblems: brief.similar.map(({ key, summary, lessons, words }) => ({ key, summary, lessons, matchedOn: words })),
       pastIncidents: brief.incidents.map(({ key, summary, areas }) => ({ key, summary, areas })),
       changesThatCausedProblems: brief.causes.map(({ key, summary, areas }) => ({ key, summary, areas })),
       reviewerFeedbackOnEarlierWork: brief.sentBack,

@@ -6,7 +6,7 @@ Vouch is an Atlassian Forge app, developed by Sanskriti Jain, that helps teams d
 
 ## What Vouch reads
 
-With the permissions of the person using it, Vouch reads Jira projects and work items: titles, work types, labels, components, priority, assignee, creation date and links between items. It uses them to make and explain review decisions.
+With the permissions of the person using it, Vouch reads Jira projects and work items: titles, descriptions, work types, labels, components, priority, assignee, creation date and links between items. It uses them to make and explain review decisions.
 
 ## What Vouch stores
 
@@ -22,6 +22,8 @@ For learning from reviews, Vouch also keeps a history of reviews: the work item'
 When a project administrator changes a project's review rules, Vouch also stores the chosen sensitive area words and strictness level for that project.
 
 This is kept in Atlassian's Forge app storage. Vouch stores no names, email addresses or passwords.
+
+When someone marks a warning useful or not relevant, Vouch stores the two work items involved and the answer, without who answered. Descriptions are compared in memory and are not stored.
 
 ## What Vouch creates
 
