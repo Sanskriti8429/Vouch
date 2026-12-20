@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, DynamicTable, Heading, Inline, LineChart, Link, Lozenge, SectionMessage, Select, Spinner, Stack,
+  Box, Button, Checkbox, DynamicTable, Heading, Inline, LineChart, Link, Lozenge, SectionMessage, Select, Spinner, Stack,
   Tab, TabList, TabPanel, Tabs, Text, Textfield,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { MIN_TO_COMPARE as MIN_PROBLEMS } from '../../engine/readiness';
 
-const MIN_PROBLEMS = 5;
 const percent = (part, whole) => (whole ? `${Math.round((100 * part) / whole)}%` : 'n/a');
 
 const STRICTNESS = [
@@ -255,6 +255,65 @@ const Learning = ({ data, canEdit, busy, onApply, onRemove, onSample, showSample
   );
 };
 
+const History = ({ project, data, candidates, marks, changes, onToggle, onSave, busy }) => {
+  const state = data?.readiness;
+  const count = changes.add.length + changes.remove.length;
+  return (
+    <Stack space="space.200">
+      <Heading as="h3">{`Can Vouch measure ${project.label}?`}</Heading>
+      <Text>
+        Vouch reads this project's tickets and replays them, judging each ticket only by the tickets before it. It
+        changes nothing unless you save the list further down.
+      </Text>
+      {!state && <Text>The check is not available right now. Try refreshing.</Text>}
+      {state && (
+        <SectionMessage appearance={state.ready ? 'success' : 'warning'}>
+          <Text>
+            {state.ready
+              ? 'This project is ready. Open Rules and backtest to see what Vouch would have caught on your own history.'
+              : 'Not ready yet. Fix the items marked Needs work, then the replay will mean something.'}
+          </Text>
+        </SectionMessage>
+      )}
+      {state &&
+        state.checks.map((check) => (
+          <Stack key={check.id} space="space.050">
+            <Inline space="space.100" alignBlock="center">
+              <Lozenge appearance={check.ok ? 'success' : 'moved'} isBold>{check.ok ? 'Ready' : 'Needs work'}</Lozenge>
+              <Text weight="bold">{check.title}</Text>
+            </Inline>
+            {!check.ok && <Text>{check.fix}</Text>}
+          </Stack>
+        ))}
+      <Heading as="h3">Mark tickets that led to a problem</Heading>
+      <Text>
+        Tick finished tickets whose change caused an outage, a bug or a rollback. Saving adds the label caused-incident
+        to the ones you ticked, and unticking one later removes it. Tickets already linked to an incident are counted
+        without you doing anything.
+      </Text>
+      {candidates === null && <Text>The ticket list could not be loaded.</Text>}
+      {candidates && candidates.length === 0 && <Text>This project has no tickets yet.</Text>}
+      {candidates &&
+        candidates.map((c) => (
+          <Checkbox
+            key={c.key}
+            label={`${c.key}  ${c.summary}${c.areas.length ? `  (${c.areas.join(', ')})` : ''}${c.linked ? '  - already counted, linked to an incident' : ''}`}
+            isChecked={c.linked ? true : Boolean(marks[c.key])}
+            isDisabled={c.linked || busy}
+            onChange={() => onToggle(c.key)}
+          />
+        ))}
+      {candidates && candidates.length > 0 && (
+        <Inline>
+          <Button appearance="primary" onClick={onSave} isDisabled={busy || count === 0}>
+            {count === 0 ? 'Nothing to save' : `Save ${count} change${count === 1 ? '' : 's'}`}
+          </Button>
+        </Inline>
+      )}
+    </Stack>
+  );
+};
+
 const App = () => {
   const [projects, setProjects] = useState(null);
   const [project, setProject] = useState(null);
@@ -266,6 +325,8 @@ const App = () => {
   const [results, setResults] = useState(null);
   const [budget, setBudget] = useState(BUDGET_OPTIONS[3]);
   const [learning, setLearning] = useState(null);
+  const [candidates, setCandidates] = useState(null);
+  const [marks, setMarks] = useState({});
   const [trust, setTrust] = useState({ trusted: [], agentTrusted: [] });
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState(null);
@@ -292,18 +353,67 @@ const App = () => {
     }
   };
 
+  const loadMarks = (list) => {
+    setCandidates(list);
+    setMarks(Object.fromEntries(list.map((c) => [c.key, c.marked])));
+  };
+
+  const changes = {
+    add: (candidates ?? []).filter((c) => !c.marked && !c.linked && marks[c.key]).map((c) => c.key),
+    remove: (candidates ?? []).filter((c) => c.marked && !marks[c.key]).map((c) => c.key),
+  };
+
+  const saveMarks = () =>
+    attempt('Updating tickets...', async () => {
+      const projectKey = project.value;
+      const result = await invoke('setProblems', { projectKey, ...changes });
+      const [list, replay] = await Promise.all([invoke('getCandidates', { projectKey }), invoke('getBacktest', { projectKey })]);
+      loadMarks(list);
+      setResults(replay);
+      setNotice(
+        result.failed.length
+          ? { kind: 'warning', text: `Updated ${result.done} tickets. Jira would not let you change ${result.failed.join(', ')}.` }
+          : { kind: 'success', text: `Updated ${result.done} ticket${result.done === 1 ? '' : 's'}. The checks and the replay now use them.` },
+      );
+    }, 'Could not update the tickets.');
+
+  const syncDecisions = () =>
+    attempt('Saving decisions to Jira...', async () => {
+      const projectKey = project.value;
+      let done = 0;
+      let failed = 0;
+      for (;;) {
+        const result = await invoke('syncProject', { projectKey, offset: done });
+        if (result.error) {
+          setNotice({ kind: 'error', text: result.error });
+          return;
+        }
+        done = result.done;
+        failed += result.failed;
+        setBusy(`Saved ${done} of ${result.total}...`);
+        if (done >= result.total) break;
+      }
+      setNotice(
+        failed
+          ? { kind: 'warning', text: `Saved ${done - failed} of ${done} tickets. Jira refused the rest.` }
+          : { kind: 'success', text: `Saved the decision on ${done} open tickets. Search them in Jira, for example: vouchLevel = humans AND vouchReview = waiting` },
+      );
+    }, 'Could not save the decisions.');
+
   const open = (option) =>
     attempt('Loading project...', async () => {
       setProject(option);
       setQueue(null);
       setResults(null);
       setLearning(null);
+      setCandidates(null);
       const projectKey = option.value;
-      const [rulesResult, overviewResult, backtestResult, learnedResult] = await Promise.allSettled([
+      const [rulesResult, overviewResult, backtestResult, learnedResult, candidatesResult] = await Promise.allSettled([
         invoke('getRules', { projectKey }),
         invoke('getOverview', { projectKey }),
         invoke('getBacktest', { projectKey }),
         invoke('getLearning', { projectKey }),
+        invoke('getCandidates', { projectKey }),
       ]);
       // The queue and rules are essential. The backtest and learning tabs can fail without hiding them.
       if (rulesResult.status !== 'fulfilled' || overviewResult.status !== 'fulfilled') throw new Error('load');
@@ -319,6 +429,7 @@ const App = () => {
         setNotice({ kind: 'warning', text: 'Part of this project could not be read, so some figures are missing. Try refreshing.' });
       }
       setLearning(learned);
+      if (candidatesResult.status === 'fulfilled') loadMarks(candidatesResult.value);
       setTrust({ trusted: rules.trusted ?? [], agentTrusted: rules.agentTrusted ?? [] });
       setSaved(rules.threshold);
       setCanEdit(editable);
@@ -464,6 +575,7 @@ const App = () => {
         <Tabs id="vouch">
           <TabList>
             <Tab>Review queue</Tab>
+            <Tab>Try on your history</Tab>
             <Tab>Rules and backtest</Tab>
             <Tab>Learning from reviews</Tab>
           </TabList>
@@ -474,6 +586,17 @@ const App = () => {
                   <Button onClick={refresh} isDisabled={Boolean(busy)}>Refresh</Button>
                 </Inline>
                 <Queue data={queue} />
+                <Stack space="space.100" alignInline="start">
+                  <Text>
+                    Make these decisions searchable in Jira. New and edited tickets update on their own. Then you can
+                    filter, build boards and write Automation rules with JQL, for example: vouchLevel = humans AND
+                    vouchReview = waiting
+                  </Text>
+                  <Button onClick={syncDecisions} isDisabled={Boolean(busy) || !canEdit}>
+                    Save decisions to Jira
+                  </Button>
+                  {!canEdit && <Text>Only a project administrator can do this.</Text>}
+                </Stack>
                 {!results.sample && (
                   <Stack space="space.100" alignInline="start">
                     <Text>
@@ -485,6 +608,20 @@ const App = () => {
                   </Stack>
                 )}
               </Stack>
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlockStart="space.200">
+              <History
+                project={project}
+                data={results}
+                candidates={candidates}
+                marks={marks}
+                changes={changes}
+                onToggle={(key) => setMarks({ ...marks, [key]: !marks[key] })}
+                onSave={saveMarks}
+                busy={Boolean(busy)}
+              />
             </Box>
           </TabPanel>
           <TabPanel>

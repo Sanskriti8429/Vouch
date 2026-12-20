@@ -7,6 +7,7 @@ import { assessTicket } from './assess';
 import { loadReviews, recordReview } from './reviews';
 import { loadVotes, recordVote, troubleFrom } from './trouble';
 import { cleanKey, getJson } from './client';
+import { saveDecision } from './decision';
 
 const storageKey = (issueId: string) => `approval-${issueId}`;
 
@@ -33,6 +34,8 @@ export async function ticketStatus(issueKey: unknown, options: { brief?: boolean
   return {
     level: ticket.level,
     reasons: ticket.reasons,
+    agent: ticket.agent,
+    areas: ticket.reviewed.areas,
     state: approvalState(ticket.reviewed, approval),
     approvedBy: approval?.by,
     approvedAt: approval?.at,
@@ -70,7 +73,10 @@ export async function reviewTicket(issueKey: unknown, userId: string, outcome: u
     at: approval.at,
     ...(sentBack ? { note: why } : {}),
   });
-  return { status: await ticketStatus(key, { brief: true }) };
+  const status = await ticketStatus(key, { brief: true });
+  // So the review shows in Jira searches straight away. It must not stop the review being recorded.
+  await saveDecision(key, status);
+  return { status };
 }
 
 /** Remembers whether a warning helped, so later matches are ranked better. */

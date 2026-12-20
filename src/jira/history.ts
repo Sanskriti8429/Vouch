@@ -25,6 +25,7 @@ export interface JiraIssue {
     description?: unknown;
     issuetype?: { name: string };
     issuelinks?: IssueLink[];
+    status?: { statusCategory?: { key?: string } };
   };
 }
 

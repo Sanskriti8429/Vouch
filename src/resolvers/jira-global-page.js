@@ -5,12 +5,16 @@ import { backtestProject } from '../jira/assess';
 import { cleanKey, getJson } from '../jira/client';
 import { SAMPLE_LABEL } from '../jira/history';
 import { overview } from '../jira/overview';
+import { listCandidates, markProblems } from '../jira/problems';
+import { saveDecision } from '../jira/decision';
 import { riskMap } from '../jira/riskmap';
 import { addSampleReviews, loadReviews } from '../jira/reviews';
 import { canEditRules, loadRules, saveRules } from '../jira/rulesStore';
 import { sampleHistory } from '../jira/sample';
 
 const BATCH = 8;
+const SYNC_BATCH = 50;
+const SYNC_PARALLEL = 10;
 const resolver = new Resolver();
 
 resolver.define('getProjects', async () => {
@@ -49,6 +53,26 @@ resolver.define('addSampleReviews', async ({ payload }) => {
 resolver.define('getMap', ({ context }) => riskMap(context.extension.project.key));
 
 resolver.define('getReport', ({ context }) => backtestProject(context.extension.project.key));
+// Saves each open ticket's decision on the ticket, so Jira can search and report on it.
+resolver.define('syncProject', async ({ payload }) => {
+  const key = cleanKey(payload.projectKey);
+  if (!(await canEditRules(key))) return { error: 'Only a project administrator can do this.' };
+  const { rows } = await overview(key);
+  const offset = Number(payload.offset) || 0;
+  const batch = rows.slice(offset, offset + SYNC_BATCH);
+  let failed = 0;
+  for (let i = 0; i < batch.length; i += SYNC_PARALLEL) {
+    const saved = await Promise.all(
+      batch.slice(i, i + SYNC_PARALLEL).map((r) =>
+        saveDecision(r.key, { level: r.level, state: r.state, agent: r.agent, reasons: [r.reason], areas: r.areas }),
+      ),
+    );
+    failed += saved.filter((ok) => !ok).length;
+  }
+  return { done: offset + batch.length, total: rows.length, failed };
+});
+resolver.define('getCandidates', ({ payload }) => listCandidates(payload.projectKey));
+resolver.define('setProblems', ({ payload }) => markProblems(payload.projectKey, payload));
 resolver.define('getBacktest', ({ payload }) => backtestProject(payload.projectKey, payload.rules));
 
 function createIssue(fields) {

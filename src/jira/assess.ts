@@ -1,16 +1,18 @@
 import { route } from '@forge/api';
 import { backtest } from '../engine/backtest';
+import { readiness } from '../engine/readiness';
 import type { PastTicket } from '../engine/brief';
 import { choosePrior, type PriorChoice } from '../engine/choosePrior';
 import { applyRules } from '../engine/decide';
 import { cleanRules, type Rules } from '../engine/rules';
 import { FIELDS, cleanKey, getJson, incidentJql, search } from './client';
-import { SAMPLE_LABEL, areasOf, incidentsFrom, isAgent, isProblem, linksFrom, textOf, type JiraIssue } from './history';
+import { SAMPLE_LABEL, areasOf, incidentsFrom, isAgent, isIncident, isProblem, linksFrom, textOf, type JiraIssue } from './history';
 import { loadRules } from './rulesStore';
 
 export { cleanKey, getJson };
 
-const MAX_ISSUES = 500;
+/** Replaying is fast. The limit is how many pages Jira can return inside one request. */
+const MAX_ISSUES = 1000;
 
 export interface Context {
   rules: Rules;
@@ -88,5 +90,9 @@ export async function backtestProject(projectKey: unknown, draft?: unknown) {
   } while (token && issues.length < MAX_ISSUES);
 
   const sample = issues.some((i) => i.fields.labels?.includes(SAMPLE_LABEL));
-  return { ...backtest(issues, rules), threshold: rules.threshold, truncated: Boolean(token), sample };
+  const incidentKeys = new Set(issues.filter(isIncident).map((i) => i.key));
+  const state = readiness(
+    issues.map((i) => ({ areas: areasOf(i), incident: isIncident(i), problem: isProblem(i, incidentKeys) })),
+  );
+  return { ...backtest(issues, rules), readiness: state, threshold: rules.threshold, truncated: Boolean(token), sample };
 }
