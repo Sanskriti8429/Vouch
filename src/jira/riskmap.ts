@@ -27,5 +27,5 @@ export async function riskMap(projectKey: unknown) {
     context.prior,
     context.rules,
   );
-  return { ...map, queue: queue.rows, sample: issues.some((i) => i.fields.labels?.includes('vouch-sample')) };
+  return { ...map, project, queue: queue.rows, sample: issues.some((i) => i.fields.labels?.includes('vouch-sample')) };
 }

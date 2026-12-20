@@ -48,6 +48,7 @@ resolver.define('addSampleReviews', async ({ payload }) => {
 // The project comes from Forge, not from the page.
 resolver.define('getMap', ({ context }) => riskMap(context.extension.project.key));
 
+resolver.define('getReport', ({ context }) => backtestProject(context.extension.project.key));
 resolver.define('getBacktest', ({ payload }) => backtestProject(payload.projectKey, payload.rules));
 
 function createIssue(fields) {
