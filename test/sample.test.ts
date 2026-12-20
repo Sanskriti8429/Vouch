@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { backtest } from '../src/engine/backtest';
-import { areasOf, type JiraIssue } from '../src/jira/history';
+import { areasOf, linksFrom, type JiraIssue } from '../src/jira/history';
 import { sampleHistory } from '../src/jira/sample';
 
 const asIssues = (): JiraIssue[] =>
@@ -19,7 +19,12 @@ describe('sample data', () => {
   });
 
   it('keeps marker labels out of the areas', () => {
-    for (const issue of asIssues()) expect(areasOf(issue)).toHaveLength(1);
+    for (const issue of asIssues()) expect(areasOf(issue).length).toBeGreaterThanOrEqual(1);
+    for (const issue of asIssues()) expect(areasOf(issue).length).toBeLessThanOrEqual(2);
+  });
+
+  it('has tickets that touch two areas, so risk can flow between them', () => {
+    expect(linksFrom(asIssues()).length).toBeGreaterThanOrEqual(3);
   });
 
   it('has enough problem tickets to compare rules', () => {

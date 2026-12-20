@@ -7,8 +7,8 @@ export interface SampleTicket {
   priority: 'High' | 'Medium' | 'Low';
 }
 
-/** Made-up work and what went wrong with it: [title, description, incident title]. */
-type Work = [string, string, string];
+/** Made-up work and what went wrong with it: [title, description, incident title, a second area it also touches]. */
+type Work = [string, string, string, string?];
 
 /** Failure rates differ by area on purpose, so the demo has a pattern to find. */
 const AREAS: { name: string; rate: number; work: Work[] }[] = [
@@ -43,8 +43,8 @@ const AREAS: { name: string; rate: number; work: Work[] }[] = [
     name: 'api',
     rate: 0.35,
     work: [
-      ['Rename fields in the orders API response', 'Use camel case in the response JSON.', 'Mobile app crashed on renamed orders API fields'],
-      ['Add pagination to the customers API', 'Return customers in pages of fifty.', 'Partner sync lost customers after API pagination'],
+      ['Rename fields in the orders API response', 'Use camel case in the response JSON.', 'Mobile app crashed on renamed orders API fields', 'billing'],
+      ['Add pagination to the customers API', 'Return customers in pages of fifty.', 'Partner sync lost customers after API pagination', 'search'],
       ['Change the date format in API responses', 'Switch timestamps to ISO format.', 'Reports broke on the new API date format'],
     ],
   },
@@ -61,7 +61,7 @@ const AREAS: { name: string; rate: number; work: Work[] }[] = [
     name: 'login',
     rate: 0.4,
     work: [
-      ['Shorten the session timeout', 'Expire idle login sessions sooner.', 'Users were logged out during checkout sessions'],
+      ['Shorten the session timeout', 'Expire idle login sessions sooner.', 'Users were logged out during checkout sessions', 'billing'],
       ['Add password reset rate limiting', 'Limit reset emails per account.', 'Password reset emails stopped for everyone'],
       ['Move login tokens to secure cookies', 'Store the session token in a cookie.', 'Login loop after moving tokens to cookies'],
     ],
@@ -83,11 +83,11 @@ export function sampleHistory(count = 40, seed = 7): SampleTicket[] {
     const area = AREAS[Math.floor(random() * AREAS.length)];
     const failed = random() < area.rate;
     const urgent = random();
-    const [title, description, incident] = area.work[n % area.work.length];
+    const [title, description, incident, also] = area.work[n % area.work.length];
     tickets.push({
       summary: `[Sample] ${title}`,
       description,
-      labels: [area.name, SAMPLE_LABEL, ...(failed ? [CAUSED_LABEL] : [])],
+      labels: [area.name, ...(also ? [also] : []), SAMPLE_LABEL, ...(failed ? [CAUSED_LABEL] : [])],
       // Priority follows risk only loosely, as it often does.
       priority: urgent < 0.15 + area.rate / 2 ? 'High' : urgent < 0.7 ? 'Medium' : 'Low',
     });
@@ -95,7 +95,7 @@ export function sampleHistory(count = 40, seed = 7): SampleTicket[] {
       tickets.push({
         summary: `[Sample] ${incident}`,
         description: `Happened after: ${title}.`,
-        labels: [area.name, SAMPLE_LABEL, 'incident'],
+        labels: [area.name, ...(also ? [also] : []), SAMPLE_LABEL, 'incident'],
         priority: 'High',
       });
     }

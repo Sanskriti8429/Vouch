@@ -18,7 +18,17 @@ const PAGE = 8;
 function el(tag, attributes = {}, ...children) {
   const svg = SVG_TAGS.includes(tag);
   const node = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === 'style') {
+      // Jira's Custom UI blocks style attributes, but setting properties from script is allowed.
+      for (const part of value.split(';')) {
+        const at = part.indexOf(':');
+        if (at > 0) node.style.setProperty(part.slice(0, at).trim(), part.slice(at + 1).trim());
+      }
+    } else {
+      node.setAttribute(name, value);
+    }
+  }
   node.append(...children.filter((c) => c !== null && c !== false && c !== undefined));
   return node;
 }
