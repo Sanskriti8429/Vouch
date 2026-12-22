@@ -1,4 +1,4 @@
-# Vouch
+﻿# Vouch
 
 **Spend human review where it matters.**
 
@@ -15,11 +15,33 @@ Vouch is an Atlassian Forge app for software teams that hand more work to AI age
 
 Questions and problems: see [SUPPORT.md](SUPPORT.md). Your data: see [PRIVACY.md](PRIVACY.md).
 
+## Demo
+
+[Watch the demo video](YOUR_YOUTUBE_URL) (about 3 minutes): the replay on a project's history, the ticket panel, a review that unblocks a held ticket, the Rovo agent, and the risk graph.
+
+Every screen below uses made-up sample tickets (the **Load sample data** button creates them in a test project). They show how Vouch works and are not evidence about any real team.
+
+**Replay on past tickets.** What the rules would have caught, compared with reviewing at random and with a priority rule.
+
+![Dashboard replay](docs/dashboard.png)
+
+**Risk graph.** Each area shows its risk as an arc and its past incidents as a number. Areas that share tickets are joined, and risk flows along the links.
+
+![Risk graph](docs/risk-graph.png)
+
+**Ticket panel.** The decision, the reasons, and similar past tickets that went wrong, with the words that matched.
+
+![Ticket panel](docs/ticket-panel.png)
+
+**Rovo agent.** Ask why a ticket was held.
+
+![Rovo agent](docs/rovo-agent.png)
+
 ## Features
 
 - **Decision on every ticket.** An issue panel shows **Cleared**, **Needs review** or **Humans only**, with plain-language reasons.
 - **What went wrong last time.** On any ticket, Vouch finds past incidents, problem changes and sent-back work with similar wording (TF-IDF), shows the shared words, and ranks better as people mark warnings useful or not. No labels or setup needed.
-- **Review brief.** The ticket panel shows what to check: past incidents in the same areas, changes that caused problems, and why earlier work there was sent back. Agents can ask for the same brief through Rovo or MCP before they start.
+- **Review brief.** The ticket panel shows what to check: past incidents in the same areas, changes that caused problems, and why earlier work there was sent back. Agents can ask for the same brief through Rovo before they start.
 - **Recorded review.** A person approves a held ticket or sends it back with a reason. The assignee cannot review their own ticket, and the review expires if the title, components, labels or decision change.
 - **Learning from reviews.** Vouch counts how often work is sent back in each area, separately for agents and people. With enough evidence it suggests trusting an area or always reviewing it, and a project administrator decides.
 - **Block closing.** An administrator can add the workflow rule **Vouch: review required** to a transition, such as the one into Done. A held ticket cannot take it until a person approves.
