@@ -94,7 +94,32 @@ modules:
       projectTypes:
         - company-managed
         - team-managed
+  jira:entityProperty:
+    - key: vouch-decision
+      entityType: issue
+      propertyKey: vouch
+      values:
+        - path: level
+          type: string
+          searchAlias: vouchLevel
+        - path: review
+          type: string
+          searchAlias: vouchReview
+  scheduledTrigger:
+    - key: vouch-daily
+      function: refresh-fn
+      interval: day
+  trigger:
+    - key: vouch-sync
+      function: sync-fn
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
   function:
+    - key: refresh-fn
+      handler: refresh.handler
+    - key: sync-fn
+      handler: sync.handler
     - key: vouch-gate-fn
       handler: gate.validate
     - key: explain-ticket-fn

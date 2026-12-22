@@ -1,6 +1,28 @@
+# Dependencies
 node_modules/
-.venv/
-.env
-*.log
-coverage/
+
+# Build and test output
 dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python, if used for side scripts
+.venv/
+venv/
+__pycache__/

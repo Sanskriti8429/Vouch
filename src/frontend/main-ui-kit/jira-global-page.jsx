@@ -314,6 +314,56 @@ const History = ({ project, data, candidates, marks, changes, onToggle, onSave, 
   );
 };
 
+const Setup = ({ project, canEdit, busy, confirmDelete, setConfirmDelete, onDelete }) => (
+  <Stack space="space.200">
+    <Heading as="h3">Block closing until a person approves</Heading>
+    <Text>
+      Vouch can stop a held ticket moving to Done until someone approves it in the Vouch panel. It is a rule on a
+      workflow transition, so you add it once for each project:
+    </Text>
+    <Text>1. Open the project's settings and choose Workflows.</Text>
+    <Text>2. Edit the workflow and select the transition into Done (or any transition you want to guard).</Text>
+    <Text>3. Open Validators (in some projects this is called Rules) and add "Vouch: review required".</Text>
+    <Text>4. Publish the workflow. Tickets that need a person now stay put until they are approved.</Text>
+    <Text>
+      Vouch blocks a ticket if it cannot check it, so nothing slips through unseen. A Jira administrator can remove the
+      rule at any time.
+    </Text>
+    <Heading as="h3">Search decisions in Jira</Heading>
+    <Text>
+      On the Review queue tab, press "Save decisions to Jira". After that every ticket carries its decision, and new
+      or edited tickets update on their own. Search with JQL, for example: vouchLevel = humans AND vouchReview =
+      waiting
+    </Text>
+    <Heading as="h3">Your data</Heading>
+    <Text>
+      Vouch keeps the project's rules, review history, warning votes and approvals, and a small property on each
+      ticket. Deleting removes all of it for this project. It does not touch your tickets, their labels such as
+      caused-incident, or the workflow rule. Do this before uninstalling, because Jira keeps ticket properties after an
+      app is removed.
+    </Text>
+    {!canEdit && <Text>Only a project administrator can delete this data.</Text>}
+    {canEdit && !confirmDelete && (
+      <Inline>
+        <Button appearance="danger" onClick={() => setConfirmDelete(true)} isDisabled={busy}>
+          {`Delete Vouch data for ${project.label}`}
+        </Button>
+      </Inline>
+    )}
+    {canEdit && confirmDelete && (
+      <SectionMessage appearance="warning" title="Delete everything Vouch saved for this project?">
+        <Stack space="space.100" alignInline="start">
+          <Text>This cannot be undone. Reviews, earned trust and approvals are lost, and held tickets will need review again.</Text>
+          <Inline space="space.100">
+            <Button appearance="danger" onClick={onDelete} isDisabled={busy}>Yes, delete it</Button>
+            <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
+          </Inline>
+        </Stack>
+      </SectionMessage>
+    )}
+  </Stack>
+);
+
 const App = () => {
   const [projects, setProjects] = useState(null);
   const [project, setProject] = useState(null);
@@ -327,6 +377,7 @@ const App = () => {
   const [learning, setLearning] = useState(null);
   const [candidates, setCandidates] = useState(null);
   const [marks, setMarks] = useState({});
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [trust, setTrust] = useState({ trusted: [], agentTrusted: [] });
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState(null);
@@ -379,26 +430,33 @@ const App = () => {
 
   const syncDecisions = () =>
     attempt('Saving decisions to Jira...', async () => {
-      const projectKey = project.value;
-      let done = 0;
-      let failed = 0;
-      for (;;) {
-        const result = await invoke('syncProject', { projectKey, offset: done });
-        if (result.error) {
-          setNotice({ kind: 'error', text: result.error });
-          return;
-        }
-        done = result.done;
-        failed += result.failed;
-        setBusy(`Saved ${done} of ${result.total}...`);
-        if (done >= result.total) break;
+      const result = await invoke('syncProject', { projectKey: project.value });
+      if (result.error) {
+        setNotice({ kind: 'error', text: result.error });
+        return;
       }
       setNotice(
-        failed
-          ? { kind: 'warning', text: `Saved ${done - failed} of ${done} tickets. Jira refused the rest.` }
-          : { kind: 'success', text: `Saved the decision on ${done} open tickets. Search them in Jira, for example: vouchLevel = humans AND vouchReview = waiting` },
+        result.failed
+          ? { kind: 'warning', text: `Saved ${result.tickets - result.failed} of ${result.tickets} tickets. Jira refused the rest.` }
+          : { kind: 'success', text: `Saved the decision on ${result.tickets} open tickets. They refresh every day. Search them in Jira, for example: vouchLevel = humans AND vouchReview = waiting` },
       );
     }, 'Could not save the decisions.');
+
+  const deleteData = () =>
+    attempt('Deleting Vouch data...', async () => {
+      setConfirmDelete(false);
+      const result = await invoke('deleteData', { projectKey: project.value });
+      if (result.error) {
+        setNotice({ kind: 'error', text: result.error });
+        return;
+      }
+      await open(project);
+      setNotice(
+        result.more
+          ? { kind: 'warning', text: `Cleared ${result.tickets} tickets. There are more, so press delete again to finish.` }
+          : { kind: 'success', text: `Deleted Vouch's saved settings, reviews and votes for ${project.label}, and the decision saved on ${result.tickets} tickets.` },
+      );
+    }, 'Could not delete the data.');
 
   const open = (option) =>
     attempt('Loading project...', async () => {
@@ -578,6 +636,7 @@ const App = () => {
             <Tab>Try on your history</Tab>
             <Tab>Rules and backtest</Tab>
             <Tab>Learning from reviews</Tab>
+            <Tab>Setup</Tab>
           </TabList>
           <TabPanel>
             <Box paddingBlockStart="space.200">
@@ -656,6 +715,18 @@ const App = () => {
                 onRemove={removeTrust}
                 onSample={sampleReviews}
                 showSample={results.sample}
+              />
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlockStart="space.200">
+              <Setup
+                project={project}
+                canEdit={canEdit}
+                busy={Boolean(busy)}
+                confirmDelete={confirmDelete}
+                setConfirmDelete={setConfirmDelete}
+                onDelete={deleteData}
               />
             </Box>
           </TabPanel>

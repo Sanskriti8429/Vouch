@@ -6,15 +6,13 @@ import { cleanKey, getJson } from '../jira/client';
 import { SAMPLE_LABEL } from '../jira/history';
 import { overview } from '../jira/overview';
 import { listCandidates, markProblems } from '../jira/problems';
-import { saveDecision } from '../jira/decision';
+import { deleteProjectData, markSynced, syncProject } from '../jira/data';
 import { riskMap } from '../jira/riskmap';
 import { addSampleReviews, loadReviews } from '../jira/reviews';
 import { canEditRules, loadRules, saveRules } from '../jira/rulesStore';
 import { sampleHistory } from '../jira/sample';
 
 const BATCH = 8;
-const SYNC_BATCH = 50;
-const SYNC_PARALLEL = 10;
 const resolver = new Resolver();
 
 resolver.define('getProjects', async () => {
@@ -57,19 +55,15 @@ resolver.define('getReport', ({ context }) => backtestProject(context.extension.
 resolver.define('syncProject', async ({ payload }) => {
   const key = cleanKey(payload.projectKey);
   if (!(await canEditRules(key))) return { error: 'Only a project administrator can do this.' };
-  const { rows } = await overview(key);
-  const offset = Number(payload.offset) || 0;
-  const batch = rows.slice(offset, offset + SYNC_BATCH);
-  let failed = 0;
-  for (let i = 0; i < batch.length; i += SYNC_PARALLEL) {
-    const saved = await Promise.all(
-      batch.slice(i, i + SYNC_PARALLEL).map((r) =>
-        saveDecision(r.key, { level: r.level, state: r.state, agent: r.agent, reasons: [r.reason], areas: r.areas }),
-      ),
-    );
-    failed += saved.filter((ok) => !ok).length;
-  }
-  return { done: offset + batch.length, total: rows.length, failed };
+  const { tickets, failed } = await syncProject(key);
+  await markSynced(key);
+  return { tickets, failed };
+});
+// Removes what Vouch saved for a project, including the decision on each ticket.
+resolver.define('deleteData', async ({ payload }) => {
+  const key = cleanKey(payload.projectKey);
+  if (!(await canEditRules(key))) return { error: 'Only a project administrator can do this.' };
+  return deleteProjectData(key);
 });
 resolver.define('getCandidates', ({ payload }) => listCandidates(payload.projectKey));
 resolver.define('setProblems', ({ payload }) => markProblems(payload.projectKey, payload));
